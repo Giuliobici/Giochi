@@ -94,8 +94,6 @@ internal class LobbyService(private val db: DataSource) {
     fun join(code: String, name: String, alcohol: Boolean, session: String): LobbyResult {
         val cleanName = name.trim()
         if (cleanName.length !in 2..20 || cleanName.any { it.isISOControl() }) return LobbyResult(400, jsonError("Inserisci un nome da 2 a 20 caratteri."))
-        val guestToken = if (session.isBlank()) secret() else null
-        val guestCsrf = if (guestToken != null) secret() else null
         return tx {
             val lobby = prepareStatement("SELECT id, status FROM lobbies WHERE code=? AND expires_at>now() FOR UPDATE").use {
                 it.setString(1, code.uppercase())
@@ -114,6 +112,8 @@ internal class LobbyService(private val db: DataSource) {
                 return@tx LobbyResult(401, jsonError("Sessione non valida."))
             }
             val accountId = accountSession?.first
+            val guestToken = if (accountId == null) secret() else null
+            val guestCsrf = if (guestToken != null) secret() else null
             if (accountId != null) {
                 val existing = prepareStatement("SELECT id FROM lobby_players WHERE lobby_id=? AND account_id=?").use {
                     it.setObject(1, lobby.first); it.setObject(2, accountId); it.executeQuery().use { rs -> if (rs.next()) rs.getObject(1, UUID::class.java) else null }
