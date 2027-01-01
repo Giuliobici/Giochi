@@ -11,7 +11,7 @@ afterEach(() => {
 it('shows a different guide for every mode and closes the dialog', () => {
   const { container } = render(<App />)
   // jsdom does not implement native dialog actions. Only shim this instance.
-  const sheet = container.querySelector('dialog')!
+  const sheet = container.querySelector('main dialog') as HTMLDialogElement
   sheet.showModal = () => { sheet.open = true }
   sheet.close = () => { sheet.open = false }
   expect(new Set(modes.map(mode => mode.id)).size).toBe(7)

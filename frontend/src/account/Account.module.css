@@ -1,0 +1,28 @@
+.sheet {
+  width: min(calc(100% - var(--space-page) * 2), 27rem);
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
+  padding: var(--space-panel);
+  background: var(--color-paper);
+  color: var(--color-on-mode);
+  box-shadow: var(--shadow-panel);
+  overflow-wrap: anywhere;
+}
+
+.sheet[open], .sheet form {
+  display: grid;
+  gap: var(--space-control);
+}
+
+.sheet::backdrop { background: var(--color-scrim); }
+.sheet h2 { padding-right: var(--space-panel); }
+.sheet [role="alert"] { color: var(--color-error); }
+.sheet button { min-height: 2.75rem; }
+.close {
+  position: absolute;
+  top: var(--space-item);
+  right: var(--space-item);
+  width: 2.75rem;
+  display: grid;
+  place-items: center;
+}
