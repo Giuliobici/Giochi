@@ -1,3 +1,9 @@
+@file:Suppress(
+    "ktlint:standard:chain-method-continuation",
+    "ktlint:standard:multiline-expression-wrapping",
+    "ktlint:standard:no-blank-line-before-rbrace",
+)
+
 package it.chibeve
 
 import it.chibeve.auth.Auth
