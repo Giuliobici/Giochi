@@ -248,6 +248,25 @@ class DatabaseTest {
                     kotlinx.serialization.json.Json.parseToJsonElement(started.body)
                         .jsonObject.getValue("lobby").jsonObject.getValue("status").jsonPrimitive.content,
                 )
+                assertEquals(
+                    200,
+                    service.command(
+                        "leave",
+                        code,
+                        accountCookie,
+                        "",
+                        accountCsrf,
+                        kotlinx.serialization.json.buildJsonObject {},
+                    ).status,
+                )
+                val afterHostLeave = service.read(code, "", firstCredentials.first)
+                val remainingPlayers = kotlinx.serialization.json.Json.parseToJsonElement(afterHostLeave.body)
+                    .jsonObject.getValue("players").jsonArray
+                assertTrue(
+                    remainingPlayers.single {
+                        it.jsonObject.getValue("self").jsonPrimitive.content == "true"
+                    }.jsonObject.getValue("host").jsonPrimitive.content == "true",
+                )
             }
         }
 
