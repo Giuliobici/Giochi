@@ -1,0 +1,81 @@
+package it.chibeve.lobby
+
+import io.ktor.http.ContentType
+import io.ktor.http.Cookie
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.Application
+import io.ktor.server.request.receiveText
+import io.ktor.server.response.header
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.route
+import io.ktor.server.routing.routing
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+
+private const val ACCOUNT_COOKIE = "__Host-chibeve"
+private const val GUEST_COOKIE = "__Host-chibeve-guest"
+
+internal fun Application.lobbyRoutes(service: LobbyService, origin: String) {
+    routing {
+        route("/api/v1/lobbies") {
+            post {
+                val session = call.request.cookies[ACCOUNT_COOKIE].orEmpty()
+                val csrf = call.request.headers["X-CSRF-Token"].orEmpty()
+                if (call.request.headers["Origin"] != origin || session.isBlank() || csrf.isBlank()) {
+                    call.respondText("""{"error":"Accesso richiesto."}""", ContentType.Application.Json, HttpStatusCode.Forbidden)
+                } else {
+                    val result = service.create(session, csrf)
+                    call.response.header("Cache-Control", "no-store")
+                    call.respondText(result.body, ContentType.Application.Json, HttpStatusCode.fromValue(result.status))
+                }
+            }
+            post("/{code}/join") {
+                if (call.request.headers["Origin"] != origin) {
+                    call.respondText("""{"error":"Origine non autorizzata."}""", ContentType.Application.Json, HttpStatusCode.Forbidden)
+                    return@post
+                }
+                val data = runCatching { Json.parseToJsonElement(call.receiveText()).jsonObject }.getOrNull()
+                if (data == null) {
+                    call.respondText("""{"error":"Richiesta non valida."}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
+                    return@post
+                }
+                val name = data["name"]?.toString()?.trim('"') ?: ""
+                val alcohol = data["alcohol"]?.toString()?.toBooleanStrictOrNull() ?: false
+                val result = service.join(call.parameters["code"].orEmpty(), name, alcohol, call.request.cookies[ACCOUNT_COOKIE].orEmpty())
+                if (result.guestToken != null) {
+                    call.response.cookies.append(Cookie(GUEST_COOKIE, result.guestToken, path = "/", httpOnly = true, secure = true, maxAge = 43200, extensions = mapOf("SameSite" to "Lax")))
+                }
+                call.response.header("Cache-Control", "no-store")
+                call.respondText(result.body, ContentType.Application.Json, HttpStatusCode.fromValue(result.status))
+            }
+            get("/{code}") {
+                val result = service.read(call.parameters["code"].orEmpty(), call.request.cookies[ACCOUNT_COOKIE].orEmpty(), call.request.cookies[GUEST_COOKIE].orEmpty())
+                call.response.header("Cache-Control", "no-store")
+                call.respondText(result.body, ContentType.Application.Json, HttpStatusCode.fromValue(result.status))
+            }
+            post("/{code}/{action}") {
+                if (call.request.headers["Origin"] != origin) {
+                    call.respondText("""{"error":"Origine non autorizzata."}""", ContentType.Application.Json, HttpStatusCode.Forbidden)
+                    return@post
+                }
+                val data = runCatching { Json.parseToJsonElement(call.receiveText()).jsonObject }.getOrNull()
+                if (data == null) {
+                    call.respondText("""{"error":"Richiesta non valida."}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
+                    return@post
+                }
+                val result = service.command(
+                    call.parameters["action"].orEmpty(),
+                    call.parameters["code"].orEmpty(),
+                    call.request.cookies[ACCOUNT_COOKIE].orEmpty(),
+                    call.request.cookies[GUEST_COOKIE].orEmpty(),
+                    call.request.headers["X-CSRF-Token"].orEmpty(),
+                    data,
+                )
+                call.response.header("Cache-Control", "no-store")
+                call.respondText(result.body, ContentType.Application.Json, HttpStatusCode.fromValue(result.status))
+            }
+        }
+    }
+}
