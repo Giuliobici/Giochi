@@ -16,14 +16,14 @@ button {
   touch-action: manipulation;
 }
 
-button:focus-visible {
+:is(button, input, a):focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 4px;
 }
 
 h1, h2, p, ul { margin: 0; }
-h1, h2 { font: 400 var(--size-heading)/1.08 var(--font-display); }
-h1 { font-size: var(--size-title); }
+h1, h2 { font: var(--font-heading); }
+h1 { font-size: var(--size-title); letter-spacing: var(--title-spacing); font-style: var(--title-style); }
 body:has(dialog[open]) { overflow: hidden; }
 
 [data-mode="classico"] { --mode-color: var(--mode-classico); }
@@ -40,3 +40,4 @@ body:has(dialog[open]) { overflow: hidden; }
     transition: none !important;
   }
 }
+[data-mode] { --mode-surface: var(--mode-color); --mode-icon: var(--color-on-mode); }

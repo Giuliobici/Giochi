@@ -34,7 +34,7 @@ npm run build
 
 Per modificare solo l’interfaccia, dopo `npm ci` esegui `npm run dev` nella cartella `frontend`. La build Docker riunisce i file compilati da Vite e il server Ktor nello stesso servizio. I font sono distribuiti con l’app.
 
-Le regole di Stylelint ed ESLint vietano i colori diretti nei CSS dei componenti e negli attributi SVG. Il tema iniziale è in `frontend/src/themes/festa.css`. Le schede informative sono in `frontend/src/content/modalita.json`. Le soluzioni e i ruoli delle future partite rimangono sul server.
+Le regole di Stylelint ed ESLint vietano i colori diretti nei CSS dei componenti e negli attributi SVG. I temi Festa e Notte si trovano in `frontend/src/themes/`. Il selettore aggiorna `data-theme` e salva solo la preferenza grafica nel browser. Per modificare uno stile basta agire sul suo file CSS. Le schede informative sono in `frontend/src/content/modalita.json`. Le soluzioni e i ruoli delle future partite rimangono sul server.
 
 ## Come si giocherà
 

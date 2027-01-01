@@ -1,6 +1,7 @@
 .page {
   max-width: 72rem;
-  min-height: 100svh;
+  width: 100%;
+  flex: 1;
   margin: auto;
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
@@ -17,7 +18,7 @@
 
 .hero > svg { width: 100%; max-width: 28rem; }
 
-.players, .guide, .mode, .close {
+.players, .close {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -25,62 +26,33 @@
 }
 
 .players { font-weight: 600; }
-.guide, .mode {
-  border-radius: var(--radius-control);
-  border: var(--border-control);
-  transition: transform var(--motion-press), box-shadow var(--motion-press);
-  font: 400 var(--size-mode)/1.12 var(--font-display);
-}
-
-.guide {
+button.guide {
   min-height: 3.75rem;
   width: min(100%, 20rem);
-  padding: var(--space-item) var(--space-control);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  box-shadow: var(--shadow-button);
 }
 
-.list {
-  padding: 0;
-  margin-top: var(--space-control);
-  display: grid;
-  gap: var(--space-item);
-  list-style: none;
-}
+.list { margin-top: var(--space-control); }
 
-.mode {
-  color: var(--color-on-mode);
+button.mode {
   width: 100%;
   text-align: left;
-  background: var(--mode-color);
-  box-shadow: var(--shadow-card);
-  padding: var(--space-item) var(--space-control);
   gap: var(--space-control);
 }
 
+.mode > svg:first-child { color: var(--mode-icon); }
 .mode span { flex: 1; }
 .mode small {
   display: block;
   margin-top: var(--space-tight);
-  font: 400 var(--size-detail)/1.3 var(--font-body);
+  font: var(--font-small);
 }
-
-@media (hover: hover) {
-  .guide:hover, .mode:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-button);
-  }
-}
-
-.guide:active, .mode:active { transform: translateY(2px); box-shadow: none; }
 
 .sheet {
   width: min(calc(100% - var(--space-page) * 2), 27rem);
   border: var(--border-panel);
   border-radius: var(--radius-panel);
   padding: var(--space-panel);
-  background: var(--mode-color, var(--color-paper));
+  background: var(--mode-surface, var(--color-paper));
   color: var(--color-on-mode);
   box-shadow: var(--shadow-panel);
 }
@@ -110,6 +82,6 @@
   }
   .hero { gap: var(--space-item); }
   .hero > svg { max-width: 19rem; }
-  .guide { width: 100%; }
-  .mode { gap: var(--space-item); }
+  button.guide { width: 100%; }
+  button.mode { gap: var(--space-item); }
 }

@@ -1,0 +1,72 @@
+:root[data-theme="notte"] {
+  color-scheme: dark;
+  --color-surface: #0c0e1c;
+  --color-ink: #f7f6ff;
+  --color-paper: #1a1e32;
+  --color-subtle: #23263e;
+  --color-field: #10152a;
+  --color-error: #ff98a7;
+  --color-accent: #bbf75e;
+  --color-on-accent: #10152a;
+  --color-scrim: #020512c9;
+  --color-focus: #eeff81;
+  --color-on-mode: #f7f6ff;
+  --mode-classico: #f3d16a;
+  --mode-stima: #7ed6fa;
+  --mode-bomba: #ff806b;
+  --mode-impostore: #b6a2ff;
+  --mode-bugiardo: #fb94da;
+  --mode-storia: #ffb669;
+  --mode-bluff: #63efca;
+
+  --glass-ink: #0c0e1c;
+  --glass-stick: var(--color-ink);
+  --glass-shadow: #05060e;
+  --glass-light: #eff3fb;
+  --glass-amber: var(--color-accent);
+  --glass-amber-shade: #84cc42;
+  --glass-coral: var(--mode-bugiardo);
+  --glass-coral-shade: #d765b6;
+  --glass-olive: var(--color-accent);
+  --glass-purple: #7753e6;
+  --glass-purple-shade: #5431ba;
+  --glass-blue: var(--mode-bluff);
+  --glass-blue-shade: #2ec3a1;
+
+  --font-display: "Rubik Variable", system-ui, sans-serif;
+  --font-body: "Rubik Variable", system-ui, sans-serif;
+  --size-title: clamp(3.5rem, 7vw, 5.5rem);
+  --size-heading: 1.65rem;
+  --size-mode: 1.1875rem;
+  --size-body: 1.0625rem;
+  --size-detail: 0.9375rem;
+  --font-control: 700 var(--size-mode)/1.15 var(--font-display);
+  --font-heading: 800 var(--size-heading)/1.08 var(--font-display);
+  --font-small: 400 var(--size-detail)/1.4 var(--font-body);
+  --title-spacing: -0.06em;
+  --title-style: italic;
+  --space-tight: 0.3rem;
+  --space-item: 0.75rem;
+  --space-control: 1rem;
+  --space-page: clamp(1.125rem, 4vw, 2.5rem);
+  --space-panel: clamp(1.5rem, 4vw, 2.25rem);
+  --space-column: clamp(2.5rem, 7vw, 7rem);
+  --radius-control: 0.5rem;
+  --radius-small: 0.5rem;
+  --radius-panel: 0.75rem;
+  --border-control: 1px solid #676d8a;
+  --border-panel: 1px solid #767c96;
+  --border-subtle: 1px solid #4f567a;
+  --shadow-button: 0 0 1.5rem #bbf75e22;
+  --shadow-card: none;
+  --shadow-hover: 0 4px 1.5rem #02051299;
+  --shadow-panel: 0 12px 4rem #0008;
+  --motion-press: 160ms ease;
+  --motion-enter: 210ms ease;
+}
+
+:root[data-theme="notte"] [data-mode] {
+  --mode-surface: color-mix(in srgb, var(--mode-color) 7%, var(--color-paper));
+  --mode-icon: var(--mode-color);
+  --border-mode: 1px solid color-mix(in srgb, var(--mode-color) 24%, var(--color-paper));
+}

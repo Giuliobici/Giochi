@@ -23,7 +23,7 @@ export function Glasses() {
       <path d="M210 62h34l-48 66z" fill="var(--glass-coral-shade)" />
       <path d="M196 124v62M168 190h56" stroke="var(--glass-light)" strokeWidth="9" strokeLinecap="round" />
       <path d="M138 54h116" stroke="var(--glass-light)" strokeWidth="8" strokeLinecap="round" />
-      <path d="M222 56l24-42" stroke="var(--glass-ink)" strokeWidth="5" />
+      <path d="M222 56l24-42" stroke="var(--glass-stick)" strokeWidth="5" />
       <circle cx="246" cy="16" r="12" fill="var(--glass-olive)" />
       <Face x={196} y={76} />
       <g transform="rotate(5 275 190)">
