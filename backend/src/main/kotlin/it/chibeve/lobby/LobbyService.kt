@@ -176,6 +176,44 @@ internal class LobbyService(private val db: DataSource) {
                 if (!exists) return@tx LobbyResult(404, jsonError("Giocatore non trovato."))
                 prepareStatement("UPDATE lobbies SET host_player_id=?, version=version+1, updated_at=now() WHERE id=?").use { it.setObject(1, target); it.setObject(2, actor.lobbyId); it.executeUpdate() }
             }
+            "leave" -> {
+                if (isHost) {
+                    val nextHost = prepareStatement(
+                        "SELECT id FROM lobby_players WHERE lobby_id=? AND id<>? ORDER BY joined_at LIMIT 1",
+                    ).use {
+                        it.setObject(1, actor.lobbyId)
+                        it.setObject(2, actor.playerId)
+                        it.executeQuery().use { rs ->
+                            if (rs.next()) rs.getObject(1, UUID::class.java) else null
+                        }
+                    }
+                    if (nextHost == null) {
+                        prepareStatement("DELETE FROM lobbies WHERE id=?").use {
+                            it.setObject(1, actor.lobbyId)
+                            it.executeUpdate()
+                        }
+                        return@tx LobbyResult(200, buildJsonObject { put("left", true) }.toString())
+                    }
+                    prepareStatement(
+                        "UPDATE lobbies SET host_player_id=? WHERE id=?",
+                    ).use {
+                        it.setObject(1, nextHost)
+                        it.setObject(2, actor.lobbyId)
+                        it.executeUpdate()
+                    }
+                }
+                prepareStatement("DELETE FROM lobby_players WHERE id=?").use {
+                    it.setObject(1, actor.playerId)
+                    it.executeUpdate()
+                }
+                prepareStatement(
+                    "UPDATE lobbies SET version=version+1, updated_at=now() WHERE id=?",
+                ).use {
+                    it.setObject(1, actor.lobbyId)
+                    it.executeUpdate()
+                }
+                return@tx LobbyResult(200, buildJsonObject { put("left", true) }.toString())
+            }
             "start" -> {
                 if (!isHost) return@tx LobbyResult(403, jsonError("Solo l'host può avviare la partita."))
                 if (lobby.second != "waiting") return@tx LobbyResult(409, jsonError("La partita è già iniziata."))
