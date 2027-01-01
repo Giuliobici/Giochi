@@ -2,7 +2,7 @@
 
 Party game in italiano per **3–10 amici**. Si gioca in tempo reale, ciascuno dal proprio telefono, oppure passandosi un solo dispositivo.
 
-**Stato del progetto** · La pagina iniziale mostra la guida e le sette modalità. Sono disponibili il server Kotlin, la prima migrazione PostgreSQL e i controlli automatici. Account, lobby e partite sono le prossime tappe.
+**Stato del progetto** · Sono disponibili la guida alle sette modalità, i due temi e la gestione dell’account. Lobby e partite sono le prossime tappe.
 
 ## Avvio in locale
 
@@ -15,9 +15,20 @@ fi
 docker compose up --build
 ```
 
-Apri [Chi beve?](http://localhost:8080/) e verifica lo [stato del servizio](http://localhost:8080/health). La [casella locale Mailpit](http://localhost:8025/) sarà usata per provare le email degli account. Il database è accessibile solo dalla rete interna di Compose.
+Apri [Chi beve?](http://localhost:8080/) e verifica lo [stato del servizio](http://localhost:8080/health). Le email di verifica e recupero arrivano nella [casella locale Mailpit](http://localhost:8025/). Per il login usa l’indirizzo con `localhost` e la porta configurata in Compose. Il database è accessibile solo dalla rete interna di Compose.
 
 Per arrestare lo stack usa `docker compose down`. Il volume locale conserva i dati. Le migrazioni numerate sono in `backend/src/main/resources/db/migration/` e Flyway le applica all’avvio. Il servizio legge `PORT` e risponde con HTTP 503 se non riesce a raggiungere il database dopo l’avvio.
+
+## Provare un account
+
+1. Apri **Account → Crea account**. Inserisci un indirizzo di prova come `giocatore@example.invalid` e una password di almeno 15 caratteri.
+2. Apri Mailpit, segui il link e conferma l’indirizzo nella pagina del gioco. Il link è valido per un’ora e si può usare una volta sola. Per richiedere un altro link, ripeti la registrazione.
+3. Accedi e prova il logout. Con **Password dimenticata?** richiedi il link di recupero, valido per 20 minuti. Il cambio password disconnette tutte le sessioni dell’account.
+4. Per eliminare l’account occorre confermare la password. In locale puoi anche eseguire `node e2e/account.mjs` dalla radice con lo stack in funzione. Lo script usa un account temporaneo che viene rimosso alla fine del test.
+
+Il server usa Argon2id e salva solo le impronte dei token di accesso e dei link email. Le sessioni durano sette giorni. Il cookie `__Host-chibeve` è Secure, HttpOnly e SameSite=Lax. Le richieste di modifica richiedono l’origine prevista e il token CSRF. I limiti dei tentativi sono conservati in PostgreSQL. Il browser non conserva password o token in localStorage.
+
+In locale Compose imposta `PUBLIC_ORIGIN` e usa SMTP verso Mailpit. In HTTPS il server usa l’API Resend e richiede `MAIL_FROM` e `RESEND_API_KEY` come variabili di ambiente. Il mittente deve appartenere a un dominio verificato. Il servizio usa `PUBLIC_ORIGIN` oppure `RENDER_EXTERNAL_URL` come origine esatta, senza barra finale. Se la consegna fallisce o il processo si arresta durante l’invio, occorre richiedere un nuovo link.
 
 ## Controlli di sviluppo
 
@@ -68,3 +79,34 @@ Ognuno sceglie se giocare con o senza alcol. Chi sceglie di giocare senza alcol 
 Ogni funzionalità ha un branch dedicato e una pull request verso `main`. Il workflow `.github/workflows/ci.yml` esegue lint, test, build e avvio di prova di Docker Compose per ogni PR verso `main`. I rilasci su Render richiedono una conferma separata.
 
 Il primo traguardo giocabile sarà una partita a **Impostore su cinque telefoni**, dall’ingresso via QR alla votazione finale. I test copriranno anche la riconnessione, il passaggio del ruolo di host, il riavvio del server e la riservatezza delle informazioni di ogni giocatore.
+
+## Render
+
+Il file `render.yaml` descrive un ambiente di prova a Francoforte, con un web service Docker e un database PostgreSQL 17 raggiungibile sulla rete interna. Il servizio legge `PORT` e `RENDER_EXTERNAL_URL` da Render. Il disco del container non conserva dati applicativi. I cinque valori `DB_*` sono collegati al database. Il Blueprint non contiene chiavi e non viene applicato dalla CI.
+
+### Scelta del piano
+
+Stima mensile in USD su workspace Hobby, prima di imposte, dominio, email ed eventuali eccedenze. Verifica del listino del 1 gennaio 2027.
+
+| Configurazione | Costo di base | Limite principale |
+| --- | ---: | --- |
+| Web e PostgreSQL Free | 0 | Database inaccessibile dopo 30 giorni, nessun backup gestito |
+| Web Free e PostgreSQL a pagamento da 1 GB | 6,30 | Il servizio può sospendersi |
+| Web da 512 MB a pagamento e PostgreSQL da 1 GB | 13,30 | Misurare il consumo della JVM sotto carico prima di aumentare le risorse |
+
+Il servizio Free si sospende dopo 15 minuti senza traffico in ingresso, inclusi i messaggi WebSocket. Il risveglio richiede circa un minuto. Il workspace ha 750 ore gratuite al mese. Allo scadere dei 30 giorni di PostgreSQL Free ci sono altri 14 giorni per passare a pagamento, poi i dati vengono eliminati. Per conservare i dati senza interruzione, esportali o cambia piano prima della scadenza. Su un piano a pagamento imposta esplicitamente `diskSizeGB` a 1 per rispettare questa stima.
+
+Il servizio Free blocca le porte SMTP 25, 465 e 587. In produzione viene usata l’API HTTPS di Resend. Il mittente di prova può inviare solo al proprio indirizzo. Per gli altri account occorre un dominio verificato. Il piano gratuito di Resend include 3.000 invii mensili con un massimo di 100 al giorno.
+
+Fonti ufficiali · [Render Free](https://render.com/docs/free) · [Prezzi](https://render.com/pricing) · [PostgreSQL](https://render.com/hosting/postgresql) · [Blueprint](https://render.com/docs/blueprint-spec) · [Resend](https://resend.com/pricing) · [Domini email](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain).
+
+### Procedura di rilascio manuale
+
+1. Prima di ogni rilascio confermare commit, piano, eventuali costi e autorizzazione. Attendere la revisione e il merge delle PR in ordine. Il primo collegamento del Blueprint può creare subito risorse e avviare il servizio.
+2. Solo dopo l’autorizzazione, collegare `main` al Blueprint con **Auto Sync** disattivato. `autoDeployTrigger` è già impostato su `off` per il servizio. Non abilitare deploy automatici o preview a consumo.
+3. Impostare `MAIL_FROM` e `RESEND_API_KEY` nelle impostazioni riservate di Render. Verificare che il dominio del mittente sia autorizzato. Se si usa un dominio personalizzato, impostare anche `PUBLIC_ORIGIN` con l’origine HTTPS esatta e usare quella per tutti gli accessi.
+4. Controllare l’esito di Flyway, la risposta 200 di `/health`, la pagina iniziale e l’accesso. Verificare l’arrivo di un messaggio di prova solo su un indirizzo autorizzato. Prima di migrazioni successive, predisporre un backup e controllare la compatibilità con la versione precedente.
+
+### Più istanze e WebSocket
+
+Il primo ambiente usa una sola istanza. Quando verrà introdotta la lobby, ogni socket avrà una vista personale e il server conserverà lo stato della partita su PostgreSQL. [Render può assegnare la riconnessione a una replica diversa](https://render.com/docs/websocket). Prima di scalare, occorreranno presenza condivisa con scadenza, ripresa dalla versione salvata, comandi idempotenti e un lock per eseguire ciascun timer una volta sola. Per notificare le altre istanze si possono distribuire ID di lobby e versioni con PostgreSQL LISTEN/NOTIFY o Redis. Ogni replica leggerà lo stato aggiornato e produrrà solo le viste dei propri giocatori.

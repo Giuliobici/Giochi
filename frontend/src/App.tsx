@@ -1,3 +1,4 @@
+import { Account } from './account/Account'
 import { useRef, useState } from 'react'
 import {
   BookOpen, Bomb, ChevronRight, Drama, GalleryVerticalEnd, MessagesSquare,
@@ -30,7 +31,7 @@ export function App() {
   }
 
   return (
-    <Screen>
+    <Screen actions={<Account />}>
       <main className={styles.page}>
         <header className={styles.hero}>
           <h1>Chi beve?</h1>

@@ -27,6 +27,7 @@ services:
       DB_USER: ${DB_USER:-chibeve}
       DB_PASSWORD: ${DB_PASSWORD:?Imposta DB_PASSWORD nel file .env}
       PORT: ${PORT:-8080}
+      PUBLIC_ORIGIN: http://localhost:${PORT:-8080}
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
     ports:
