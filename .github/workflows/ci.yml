@@ -1,0 +1,88 @@
+name: CI
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Kotlin lint
+        run: |
+          curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/com/pinterest/ktlint/ktlint-cli/1.7.1/ktlint-cli-1.7.1-all.jar -o "$RUNNER_TEMP/ktlint.jar"
+          echo "5f3de4ee4014137b05c72ed68eb46fe686aeb11fbdef27faf77f55d51c1b2536  $RUNNER_TEMP/ktlint.jar" | sha256sum --check
+          java -jar "$RUNNER_TEMP/ktlint.jar" 'backend/src/**/*.kt'
+      - name: Test Kotlin e PostgreSQL con Testcontainers
+        run: mvn -B -ntp -f backend/pom.xml verify
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PORT: 18080
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Credenziali temporanee per Compose
+        run: |
+          password=$(openssl rand -hex 32)
+          echo "::add-mask::$password"
+          echo "DB_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Build e avvio
+        run: docker compose up -d --build
+      - name: Verifica utente, database e frontend sullo stesso dominio
+        run: |
+          set -o pipefail
+          wait_for_app() {
+            curl -fsS --max-time 5 --retry 20 --retry-all-errors --retry-delay 2 --retry-max-time 60 \
+              "http://127.0.0.1:$PORT/health" | grep -q '"status":"ok"'
+          }
+          wait_for_app
+          uid=$(docker compose exec -T app id -u)
+          test "$uid" -gt 0
+          curl -fsS "http://127.0.0.1:$PORT/" | grep -q '<title>Chi beve?</title>'
+          curl -fsS http://127.0.0.1:8025/readyz
+          docker compose restart app
+          wait_for_app
+      - if: failure()
+        run: docker compose logs app
+      - if: always()
+        run: docker compose down -v

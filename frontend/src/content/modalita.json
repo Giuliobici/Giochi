@@ -1,0 +1,44 @@
+[
+  {
+    "id": "classico",
+    "title": "Classico",
+    "subtitle": "Carte con i vostri nomi, sfide, voti e regole",
+    "rules": "Pescate una carta e leggetela ad alta voce. Le regole durano per il numero di carte indicato. Nelle carte vostre, scrivete @ dove volete un nome a caso."
+  },
+  {
+    "id": "stima",
+    "title": "Stima",
+    "subtitle": "Altezze, anni, distanze. Chi si avvicina di più?",
+    "rules": "Scrivete la vostra stima in segreto. Chi si allontana di più dalla risposta corretta paga. Entro il 3% dal valore giusto, o un anno per le date, siete praticamente esatti."
+  },
+  {
+    "id": "bomba",
+    "title": "Bomba",
+    "subtitle": "Una parola e passi la bomba, prima del botto",
+    "rules": "Di’ una parola della categoria e passa subito la bomba. Niente ripetizioni. Chi ce l’ha in mano al botto paga."
+  },
+  {
+    "id": "impostore",
+    "title": "Impostore",
+    "subtitle": "Tutti sanno la parola segreta, tranne uno",
+    "rules": "A turno, dite una sola parola collegata a quella segreta. Fate due giri, poi votate. Se scoprite l’impostore, può ancora salvarsi indovinando la parola."
+  },
+  {
+    "id": "bugiardo",
+    "title": "Chi sta mentendo?",
+    "subtitle": "Uno ha risposto a una domanda diversa",
+    "rules": "Rispondete sinceramente senza leggere la domanda ad alta voce. Quando si scopre quella comune, confrontate le risposte. Avete due minuti per interrogarvi, poi votate."
+  },
+  {
+    "id": "storia",
+    "title": "Storia vera o balla",
+    "subtitle": "Racconta e convinci gli altri",
+    "rules": "Chi racconta scopre in segreto se deve dire la verità o inventare una storia. Gli altri possono fare due domande in tutto. Poi ognuno vota."
+  },
+  {
+    "id": "bluff",
+    "title": "Bluff",
+    "subtitle": "Una risposta vera, tutte le altre inventate",
+    "rules": "Inventate una risposta credibile. Le vostre proposte si mescolano a quella corretta. Votate per scoprire chi ha saputo ingannarvi."
+  }
+]

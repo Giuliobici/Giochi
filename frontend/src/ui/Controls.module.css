@@ -1,0 +1,82 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+
+.tools {
+  margin-inline: auto;
+  width: min(100%, 72rem);
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-item);
+  padding: var(--space-item) var(--space-page) 0;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-item);
+  font: var(--font-control);
+  padding: var(--space-item) var(--space-control);
+  border-radius: var(--radius-control);
+  border: var(--border-control);
+  min-height: 3.25rem;
+  transition: transform var(--motion-press), box-shadow var(--motion-press);
+}
+.primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: var(--shadow-button);
+}
+.surface {
+  color: var(--color-on-mode);
+  background: var(--mode-surface, var(--color-paper));
+  border: var(--border-mode, var(--border-control));
+  box-shadow: var(--shadow-card);
+}
+.subtle {
+  font: var(--font-small);
+  font-weight: 600;
+  color: var(--color-ink);
+  background: var(--color-subtle);
+  min-height: 2.75rem;
+  border: var(--border-subtle);
+  border-radius: var(--radius-small);
+}
+
+@media (hover: hover) {
+  .button:enabled:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-hover);
+  }
+}
+
+.button:active { transform: translateY(2px); box-shadow: none; }
+.button:disabled { cursor: wait; opacity: 0.75; }
+
+.card {
+  padding: var(--space-panel);
+  border-radius: var(--radius-panel);
+  background: var(--color-paper);
+  color: var(--color-on-mode);
+  box-shadow: var(--shadow-panel);
+  border: var(--border-panel);
+}
+
+.list { padding: 0; display: grid; gap: var(--space-item); list-style: none; }
+.field { display: grid; gap: var(--space-tight); text-align: left; }
+.field label { font-weight: 600; }
+.field input {
+  background: var(--color-field);
+  padding: var(--space-item) var(--space-control);
+  border: var(--border-control);
+  border-radius: var(--radius-small);
+  color: var(--color-on-mode);
+  font: inherit;
+  min-height: 3.25rem;
+  width: 100%;
+}
+.field input[aria-invalid="true"] { border-color: var(--color-error); }
+.field span { color: var(--color-error); font: var(--font-small); }

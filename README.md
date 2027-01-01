@@ -2,9 +2,41 @@
 
 Party game in italiano per **3–10 amici**. Si gioca in tempo reale, ciascuno dal proprio telefono, oppure passandosi un solo dispositivo.
 
-**Stato del progetto** · In fase di progettazione. Questa prima versione del repository contiene solo la presentazione del gioco.
+**Stato del progetto** · La pagina iniziale mostra la guida e le sette modalità. Sono disponibili il server Kotlin, la prima migrazione PostgreSQL e i controlli automatici. Account, lobby e partite sono le prossime tappe.
 
-## Come si gioca
+## Avvio in locale
+
+Servono Docker con Compose v2 e OpenSSL. Dalla radice del progetto, al primo avvio genera una password locale. Conserva lo stesso file `.env` finché usi il volume di sviluppo.
+
+```sh
+if [ ! -e .env ]; then
+  (umask 077 && sed "s/^DB_PASSWORD=$/DB_PASSWORD=$(openssl rand -hex 32)/" .env.example > .env)
+fi
+docker compose up --build
+```
+
+Apri [Chi beve?](http://localhost:8080/) e verifica lo [stato del servizio](http://localhost:8080/health). La [casella locale Mailpit](http://localhost:8025/) sarà usata per provare le email degli account. Il database è accessibile solo dalla rete interna di Compose.
+
+Per arrestare lo stack usa `docker compose down`. Il volume locale conserva i dati. Le migrazioni numerate sono in `backend/src/main/resources/db/migration/` e Flyway le applica all’avvio. Il servizio legge `PORT` e risponde con HTTP 503 se non riesce a raggiungere il database dopo l’avvio.
+
+## Controlli di sviluppo
+
+Usa Java 21, Maven 3.9, Node.js 24 e Docker per Testcontainers.
+
+```sh
+mvn -B -f backend/pom.xml verify
+cd frontend
+npm ci
+npm run lint
+npm test
+npm run build
+```
+
+Per modificare solo l’interfaccia, dopo `npm ci` esegui `npm run dev` nella cartella `frontend`. La build Docker riunisce i file compilati da Vite e il server Ktor nello stesso servizio. I font sono distribuiti con l’app.
+
+Le regole di Stylelint ed ESLint vietano i colori diretti nei CSS dei componenti e negli attributi SVG. I temi Festa e Notte si trovano in `frontend/src/themes/`. Il selettore aggiorna `data-theme` e salva solo la preferenza grafica nel browser. Per modificare uno stile basta agire sul suo file CSS. Le schede informative sono in `frontend/src/content/modalita.json`. Le soluzioni e i ruoli delle future partite rimangono sul server.
+
+## Come si giocherà
 
 1. L’host accede al proprio account, crea una lobby e condivide il codice, il link o il QR.
 2. Gli amici entrano anche senza account, scelgono un nome e indicano quando sono pronti.
@@ -24,7 +56,7 @@ Ognuno sceglie se giocare con o senza alcol. Chi sceglie di giocare senza alcol 
 | **Storia vera o balla** | Una persona racconta una storia. Gli altri votano per decidere se è vera o inventata. |
 | **Bluff** | Le risposte inventate dai giocatori si mescolano a quella corretta. Ognuno prova a riconoscerla. |
 
-## Tecnologia prevista
+## Architettura prevista
 
 - **Frontend** in React e TypeScript, con CSS Modules e due temi basati su variabili CSS.
 - **Backend** in Kotlin con WebSocket. Il server gestisce ruoli, tempi, voti e punteggi. Ogni telefono riceve solo le informazioni che il giocatore può vedere nella fase corrente.
@@ -33,6 +65,6 @@ Ognuno sceglie se giocare con o senza alcol. Chi sceglie di giocare senza alcol 
 
 ## Sviluppo e rilasci
 
-Ogni funzionalità avrà un branch dedicato e una pull request verso `main`. Su ogni pull request, GitHub Actions eseguirà lint, test e build dell’immagine Docker. I rilasci su Render richiederanno una conferma separata.
+Ogni funzionalità ha un branch dedicato e una pull request verso `main`. Il workflow `.github/workflows/ci.yml` esegue lint, test, build e avvio di prova di Docker Compose per ogni PR verso `main`. I rilasci su Render richiedono una conferma separata.
 
 Il primo traguardo giocabile sarà una partita a **Impostore su cinque telefoni**, dall’ingresso via QR alla votazione finale. I test copriranno anche la riconnessione, il passaggio del ruolo di host, il riavvio del server e la riservatezza delle informazioni di ogni giocatore.

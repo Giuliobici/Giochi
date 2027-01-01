@@ -1,0 +1,38 @@
+package it.chibeve
+
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.Application
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.http.content.staticResources
+import io.ktor.server.response.header
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+
+fun main() {
+    val config = Config.read()
+    openDatabase(config).use { pool ->
+        migrate(pool)
+        embeddedServer(CIO, host = "0.0.0.0", port = config.port) {
+            applicationRoutes { databaseReady(pool) }
+        }.start(wait = true)
+    }
+}
+
+internal fun Application.applicationRoutes(ready: suspend () -> Boolean) {
+    routing {
+        get("/health") {
+            val healthy = ready()
+            call.response.header("Cache-Control", "no-store")
+            call.respondText(
+                if (healthy) """{"status":"ok"}""" else """{"status":"unavailable"}""",
+                ContentType.Application.Json,
+                if (healthy) HttpStatusCode.OK else HttpStatusCode.ServiceUnavailable,
+            )
+        }
+        // Only the Vite output belongs on the public classpath.
+        staticResources("/", "public", index = "index.html")
+    }
+}
