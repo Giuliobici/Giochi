@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+*.log
+*.key
+*.pem
+.DS_Store
+.idea/
+.vscode/
+*.iml
+**/target/
+**/node_modules/
+**/dist/
+**/coverage/
+**/.kotlin/
+**/playwright-report/
+**/test-results/
