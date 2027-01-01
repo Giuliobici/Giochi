@@ -175,7 +175,7 @@ internal class LobbyService(private val db: DataSource) {
             }
         }
         val players = buildJsonArray {
-            prepareStatement("""SELECT id, display_name, is_ready, alcohol_enabled FROM lobby_players
+            prepareStatement("""SELECT id, display_name, is_ready, alcohol_enabled, csrf_token FROM lobby_players
                 WHERE lobby_id=? ORDER BY joined_at""").use {
                 it.setObject(1, lobbyId); it.executeQuery().use { rs ->
                     while (rs.next()) add(buildJsonObject {
@@ -184,6 +184,7 @@ internal class LobbyService(private val db: DataSource) {
                         put("ready", rs.getBoolean(3)); put("alcohol", rs.getBoolean(4))
                         put("host", id == UUID.fromString(lobby["hostPlayerId"]!!.jsonPrimitive.content))
                         put("self", id == viewerId)
+                        if (id == viewerId && rs.getString(5) != null) put("csrfToken", rs.getString(5))
                     })
                 }
             }
