@@ -88,7 +88,7 @@ internal class LobbyService(private val db: DataSource) {
             SELECT ?, ?, id, COALESCE(left(split_part(email, '@', 1), 20), 'Host'), true FROM accounts WHERE id=?""").use {
             it.setObject(1, playerId); it.setObject(2, lobbyId); it.setObject(3, account.first); it.executeUpdate()
         }
-        LobbyResult(201, snapshot(lobbyId, playerId))
+        LobbyResult(201, snapshot(lobbyId, playerId, account.second))
     }
 
     fun join(code: String, name: String, alcohol: Boolean, session: String): LobbyResult {
@@ -102,10 +102,18 @@ internal class LobbyService(private val db: DataSource) {
                 it.executeQuery().use { rs -> if (rs.next()) rs.getObject(1, UUID::class.java) to rs.getString(2) else null }
             } ?: return@tx LobbyResult(404, jsonError("Lobby non trovata o scaduta."))
             if (lobby.second != "waiting") return@tx LobbyResult(409, jsonError("La partita è già iniziata."))
-            val accountId = if (session.isNotBlank()) prepareStatement("SELECT account_id FROM sessions WHERE token_hash=? AND expires_at>now()").use {
-                it.setString(1, hash(session)); it.executeQuery().use { rs -> if (rs.next()) rs.getObject(1, UUID::class.java) else null }
+            val accountSession = if (session.isNotBlank()) prepareStatement(
+                "SELECT account_id, csrf FROM sessions WHERE token_hash=? AND expires_at>now()",
+            ).use {
+                it.setString(1, hash(session))
+                it.executeQuery().use { rs ->
+                    if (rs.next()) rs.getObject(1, UUID::class.java) to rs.getString(2) else null
+                }
             } else null
-            if (session.isNotBlank() && accountId == null) return@tx LobbyResult(401, jsonError("Sessione non valida."))
+            if (session.isNotBlank() && accountSession == null) {
+                return@tx LobbyResult(401, jsonError("Sessione non valida."))
+            }
+            val accountId = accountSession?.first
             if (accountId != null) {
                 val existing = prepareStatement("SELECT id FROM lobby_players WHERE lobby_id=? AND account_id=?").use {
                     it.setObject(1, lobby.first); it.setObject(2, accountId); it.executeQuery().use { rs -> if (rs.next()) rs.getObject(1, UUID::class.java) else null }
@@ -126,14 +134,14 @@ internal class LobbyService(private val db: DataSource) {
             prepareStatement("UPDATE lobbies SET version=version+1, updated_at=now(), expires_at=now()+interval '12 hours' WHERE id=?").use {
                 it.setObject(1, lobby.first); it.executeUpdate()
             }
-            LobbyResult(201, snapshot(lobby.first, playerId), guestToken)
+            LobbyResult(201, snapshot(lobby.first, playerId, guestCsrf ?: accountSession?.second), guestToken)
         }
     }
 
     fun read(code: String, session: String, guest: String): LobbyResult = tx {
         val actor = actor(session, guest, code) ?: return@tx LobbyResult(403, jsonError("Non fai parte di questa lobby."))
         prepareStatement("UPDATE lobby_players SET last_seen_at=now() WHERE id=?").use { it.setObject(1, actor.playerId); it.executeUpdate() }
-        LobbyResult(200, snapshot(actor.lobbyId, actor.playerId))
+        LobbyResult(200, snapshot(actor.lobbyId, actor.playerId, actor.csrf))
     }
 
     fun command(action: String, code: String, session: String, guest: String, csrf: String, fields: JsonObject): LobbyResult = tx {
@@ -183,7 +191,7 @@ internal class LobbyService(private val db: DataSource) {
         LobbyResult(200, snapshot(actor.lobbyId, actor.playerId))
     }
 
-    private fun java.sql.Connection.snapshot(lobbyId: UUID, viewerId: UUID): String {
+    private fun java.sql.Connection.snapshot(lobbyId: UUID, viewerId: UUID, viewerCsrf: String?): String {
         val lobby = prepareStatement("""SELECT code, status, mode, intensity, version, host_player_id
             FROM lobbies WHERE id=?""").use {
             it.setObject(1, lobbyId); it.executeQuery().use { rs ->
@@ -196,7 +204,7 @@ internal class LobbyService(private val db: DataSource) {
             }
         }
         val players = buildJsonArray {
-            prepareStatement("""SELECT id, display_name, is_ready, alcohol_enabled, csrf_token FROM lobby_players
+            prepareStatement("""SELECT id, display_name, is_ready, alcohol_enabled FROM lobby_players
                 WHERE lobby_id=? ORDER BY joined_at""").use {
                 it.setObject(1, lobbyId); it.executeQuery().use { rs ->
                     while (rs.next()) add(buildJsonObject {
@@ -205,7 +213,7 @@ internal class LobbyService(private val db: DataSource) {
                         put("ready", rs.getBoolean(3)); put("alcohol", rs.getBoolean(4))
                         put("host", id == UUID.fromString(lobby["hostPlayerId"]!!.jsonPrimitive.content))
                         put("self", id == viewerId)
-                        if (id == viewerId && rs.getString(5) != null) put("csrfToken", rs.getString(5))
+                        if (id == viewerId && viewerCsrf != null) put("csrfToken", viewerCsrf)
                     })
                 }
             }
