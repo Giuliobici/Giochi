@@ -67,7 +67,7 @@ internal class LobbyService(private val db: DataSource) {
             it.setObject(1, lobbyId); it.setString(2, code); it.setObject(3, playerId); it.executeUpdate()
         }
         prepareStatement("""INSERT INTO lobby_players(id, lobby_id, account_id, display_name, is_ready)
-            SELECT ?, ?, id, COALESCE(split_part(email, '@', 1), 'Host'), true FROM accounts WHERE id=?""").use {
+            SELECT ?, ?, id, COALESCE(left(split_part(email, '@', 1), 20), 'Host'), true FROM accounts WHERE id=?""").use {
             it.setObject(1, playerId); it.setObject(2, lobbyId); it.setObject(3, account.first); it.executeUpdate()
         }
         LobbyResult(201, snapshot(lobbyId, playerId))
