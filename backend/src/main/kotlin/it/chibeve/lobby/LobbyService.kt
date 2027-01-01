@@ -188,7 +188,7 @@ internal class LobbyService(private val db: DataSource) {
             else -> return@tx LobbyResult(404, jsonError("Comando non riconosciuto."))
         }
         prepareStatement("UPDATE lobbies SET version=version+1, updated_at=now(), expires_at=now()+interval '12 hours' WHERE id=?").use { it.setObject(1, actor.lobbyId); it.executeUpdate() }
-        LobbyResult(200, snapshot(actor.lobbyId, actor.playerId))
+        LobbyResult(200, snapshot(actor.lobbyId, actor.playerId, actor.csrf))
     }
 
     private fun java.sql.Connection.snapshot(lobbyId: UUID, viewerId: UUID, viewerCsrf: String?): String {
