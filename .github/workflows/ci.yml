@@ -62,15 +62,26 @@ jobs:
         with:
           persist-credentials: false
       - name: Credenziali temporanee per Compose
-        run: echo "DB_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+        run: |
+          password=$(openssl rand -hex 32)
+          echo "::add-mask::$password"
+          echo "DB_PASSWORD=$password" >> "$GITHUB_ENV"
       - name: Build e avvio
         run: docker compose up -d --build
       - name: Verifica utente, database e frontend sullo stesso dominio
         run: |
-          test "$(docker compose exec -T app id -u)" != 0
-          curl -fsS --retry 12 --retry-delay 2 --retry-connrefused "http://127.0.0.1:$PORT/health" | grep -q '"status":"ok"'
+          set -o pipefail
+          wait_for_app() {
+            curl -fsS --max-time 5 --retry 20 --retry-all-errors --retry-delay 2 --retry-max-time 60 \
+              "http://127.0.0.1:$PORT/health" | grep -q '"status":"ok"'
+          }
+          wait_for_app
+          uid=$(docker compose exec -T app id -u)
+          test "$uid" -gt 0
           curl -fsS "http://127.0.0.1:$PORT/" | grep -q '<title>Chi beve?</title>'
           curl -fsS http://127.0.0.1:8025/readyz
+          docker compose restart app
+          wait_for_app
       - if: failure()
         run: docker compose logs app
       - if: always()
