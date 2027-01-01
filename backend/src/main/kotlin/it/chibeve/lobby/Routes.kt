@@ -15,6 +15,8 @@ import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 
 private const val ACCOUNT_COOKIE = "__Host-chibeve"
 private const val GUEST_COOKIE = "__Host-chibeve-guest"
@@ -43,7 +45,7 @@ internal fun Application.lobbyRoutes(service: LobbyService, origin: String) {
                     call.respondText("""{"error":"Richiesta non valida."}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
                     return@post
                 }
-                val name = data["name"]?.toString()?.trim('"') ?: ""
+                val name = data["name"]?.jsonPrimitive?.contentOrNull ?: ""
                 val alcohol = data["alcohol"]?.toString()?.toBooleanStrictOrNull() ?: false
                 val result = service.join(call.parameters["code"].orEmpty(), name, alcohol, call.request.cookies[ACCOUNT_COOKIE].orEmpty())
                 if (result.guestToken != null) {
