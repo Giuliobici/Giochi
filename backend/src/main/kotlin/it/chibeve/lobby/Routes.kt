@@ -1,5 +1,6 @@
 @file:Suppress(
     "ktlint:standard:no-wildcard-imports",
+    "ktlint:standard:import-ordering",
     "ktlint:standard:class-signature",
     "ktlint:standard:blank-line-before-declaration",
     "ktlint:standard:multiline-expression-wrapping",
