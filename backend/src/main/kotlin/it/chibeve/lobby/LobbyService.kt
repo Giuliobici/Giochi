@@ -85,6 +85,7 @@ internal class LobbyService(private val db: DataSource) {
             val accountId = if (session.isNotBlank()) prepareStatement("SELECT account_id FROM sessions WHERE token_hash=? AND expires_at>now()").use {
                 it.setString(1, hash(session)); it.executeQuery().use { rs -> if (rs.next()) rs.getObject(1, UUID::class.java) else null }
             } else null
+            if (session.isNotBlank() && accountId == null) return@tx LobbyResult(401, jsonError("Sessione non valida."))
             if (accountId != null) {
                 val existing = prepareStatement("SELECT id FROM lobby_players WHERE lobby_id=? AND account_id=?").use {
                     it.setObject(1, lobby.first); it.setObject(2, accountId); it.executeQuery().use { rs -> if (rs.next()) rs.getObject(1, UUID::class.java) else null }
