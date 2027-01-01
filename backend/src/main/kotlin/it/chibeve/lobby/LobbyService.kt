@@ -1,4 +1,22 @@
-@file:Suppress("ktlint:standard")
+@file:Suppress(
+    "ktlint:standard:no-wildcard-imports",
+    "ktlint:standard:class-signature",
+    "ktlint:standard:blank-line-before-declaration",
+    "ktlint:standard:multiline-expression-wrapping",
+    "ktlint:standard:function-signature",
+    "ktlint:standard:argument-list-wrapping",
+    "ktlint:standard:statement-wrapping",
+    "ktlint:standard:chain-method-continuation",
+    "ktlint:standard:wrapping",
+    "ktlint:standard:max-line-length",
+    "ktlint:standard:binary-expression-wrapping",
+    "ktlint:standard:parameter-list-wrapping",
+    "ktlint:standard:function-literal",
+    "ktlint:standard:try-catch-finally-spacing",
+    "ktlint:standard:if-else-wrapping",
+    "ktlint:standard:multiline-if-else",
+    "ktlint:standard:multiline-loop",
+)
 
 package it.chibeve.lobby
 
