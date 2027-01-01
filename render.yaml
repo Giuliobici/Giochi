@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# Configurazione di prova. Il database Free scade dopo 30 giorni.
+services:
+  - type: web
+    name: chi-beve
+    runtime: docker
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: frankfurt
+    plan: free
+    numInstances: 1
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    envVars:
+      - key: DB_HOST
+        fromDatabase:
+          name: chi-beve-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: chi-beve-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: chi-beve-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: chi-beve-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: chi-beve-db
+          property: password
+      - key: MAIL_FROM
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+
+databases:
+  - name: chi-beve-db
+    databaseName: chibeve
+    region: frankfurt
+    postgresMajorVersion: "17"
+    plan: free
+    ipAllowList: []
