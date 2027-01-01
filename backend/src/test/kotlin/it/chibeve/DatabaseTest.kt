@@ -6,13 +6,14 @@
 
 package it.chibeve
 
+import java.sql.SQLException
 import it.chibeve.auth.Auth
 import it.chibeve.auth.Reply
 import it.chibeve.lobby.LobbyService
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -22,7 +23,6 @@ import org.junit.jupiter.api.Order
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestMethodOrder
 import org.testcontainers.postgresql.PostgreSQLContainer
-import java.sql.SQLException
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
 class DatabaseTest {
