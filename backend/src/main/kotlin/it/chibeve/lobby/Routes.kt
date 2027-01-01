@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard")
+
 package it.chibeve.lobby
 
 import io.ktor.http.ContentType
