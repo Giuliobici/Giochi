@@ -163,10 +163,33 @@ export function Lobby() {
     }
   }
 
-  function leaveLobby() {
-    setSnapshot(null)
+  async function leaveLobby() {
+    if (!snapshot || !self?.csrfToken) {
+      setSnapshot(null)
+      return
+    }
+    setBusy(true)
     setError('')
-    setNotice('')
+    try {
+      const response = await fetch(
+        '/api/v1/lobbies/' + encodeURIComponent(snapshot.lobby.code) + '/leave',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': self.csrfToken,
+          },
+          body: '{}',
+        },
+      )
+      if (!response.ok) throw new Error(messageFor(response.status))
+      setSnapshot(null)
+      setNotice('Hai lasciato la lobby.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : messageFor(0))
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -296,7 +319,7 @@ export function Lobby() {
           ) : (
             <p className={styles.started}>La partita è iniziata.</p>
           )}
-          <Button variant="subtle" onClick={leaveLobby}><DoorOpen size={18} aria-hidden /> Esci dalla schermata</Button>
+          <Button variant="subtle" onClick={() => void leaveLobby()} disabled={busy}><DoorOpen size={18} aria-hidden /> Esci dalla schermata</Button>
         </div>
       )}
     </section>
