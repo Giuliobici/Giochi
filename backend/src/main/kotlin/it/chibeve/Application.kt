@@ -10,12 +10,18 @@ import io.ktor.server.response.header
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import it.chibeve.auth.Auth
+import it.chibeve.auth.accountRoutes
+import it.chibeve.auth.mailDelivery
 
 fun main() {
     val config = Config.read()
+    val origin = requireNotNull(System.getenv("PUBLIC_ORIGIN") ?: System.getenv("RENDER_EXTERNAL_URL")) { "Missing PUBLIC_ORIGIN" }
+    val delivery = mailDelivery(origin)
     openDatabase(config).use { pool ->
         migrate(pool)
         embeddedServer(CIO, host = "0.0.0.0", port = config.port) {
+            accountRoutes(Auth(pool), origin, delivery)
             applicationRoutes { databaseReady(pool) }
         }.start(wait = true)
     }
