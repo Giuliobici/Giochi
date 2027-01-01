@@ -30,7 +30,7 @@ CREATE TABLE lobby_players (
 
 ALTER TABLE lobbies
     ADD CONSTRAINT lobbies_host_player_fk
-    FOREIGN KEY (host_player_id) REFERENCES lobby_players(id) ON DELETE SET NULL;
+    FOREIGN KEY (host_player_id) REFERENCES lobby_players(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
 
 CREATE UNIQUE INDEX lobby_players_account_unique
     ON lobby_players(lobby_id, account_id) WHERE account_id IS NOT NULL;
