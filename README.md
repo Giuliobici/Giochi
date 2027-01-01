@@ -2,7 +2,7 @@
 
 Party game in italiano per **3–10 amici**. Si gioca in tempo reale, ciascuno dal proprio telefono, oppure passandosi un solo dispositivo.
 
-**Stato del progetto** · La pagina iniziale mostra la guida e le sette modalità. Sono disponibili il server Kotlin, la prima migrazione PostgreSQL e i controlli automatici. Account, lobby e partite sono le prossime tappe.
+**Stato del progetto** · Sono disponibili la guida alle sette modalità, i due temi e la gestione dell’account. Lobby e partite sono le prossime tappe.
 
 ## Avvio in locale
 
@@ -15,9 +15,20 @@ fi
 docker compose up --build
 ```
 
-Apri [Chi beve?](http://localhost:8080/) e verifica lo [stato del servizio](http://localhost:8080/health). La [casella locale Mailpit](http://localhost:8025/) sarà usata per provare le email degli account. Il database è accessibile solo dalla rete interna di Compose.
+Apri [Chi beve?](http://localhost:8080/) e verifica lo [stato del servizio](http://localhost:8080/health). Le email di verifica e recupero arrivano nella [casella locale Mailpit](http://localhost:8025/). Per il login usa l’indirizzo con `localhost` e la porta configurata in Compose. Il database è accessibile solo dalla rete interna di Compose.
 
 Per arrestare lo stack usa `docker compose down`. Il volume locale conserva i dati. Le migrazioni numerate sono in `backend/src/main/resources/db/migration/` e Flyway le applica all’avvio. Il servizio legge `PORT` e risponde con HTTP 503 se non riesce a raggiungere il database dopo l’avvio.
+
+## Provare un account
+
+1. Apri **Account → Crea account**. Inserisci un indirizzo di prova come `giocatore@example.invalid` e una password di almeno 15 caratteri.
+2. Apri Mailpit, segui il link e conferma l’indirizzo nella pagina del gioco. Il link è valido per un’ora e si può usare una volta sola. Per richiedere un altro link, ripeti la registrazione.
+3. Accedi e prova il logout. Con **Password dimenticata?** richiedi il link di recupero, valido per 20 minuti. Il cambio password disconnette tutte le sessioni dell’account.
+4. Per eliminare l’account occorre confermare la password. In locale puoi anche eseguire `node e2e/account.mjs` dalla radice con lo stack in funzione. Lo script usa un account temporaneo che viene rimosso alla fine del test.
+
+Il server usa Argon2id e salva solo le impronte dei token di accesso e dei link email. Le sessioni durano sette giorni. Il cookie `__Host-chibeve` è Secure, HttpOnly e SameSite=Lax. Le richieste di modifica richiedono l’origine prevista e il token CSRF. I limiti dei tentativi sono conservati in PostgreSQL. Il browser non conserva password o token in localStorage.
+
+In locale Compose imposta `PUBLIC_ORIGIN` e usa SMTP verso Mailpit. In HTTPS il server usa l’API Resend e richiede `MAIL_FROM` e `RESEND_API_KEY` come variabili di ambiente. Il mittente deve appartenere a un dominio verificato. Il servizio usa `PUBLIC_ORIGIN` oppure `RENDER_EXTERNAL_URL` come origine esatta, senza barra finale. Se la consegna fallisce o il processo si arresta durante l’invio, occorre richiedere un nuovo link.
 
 ## Controlli di sviluppo
 
