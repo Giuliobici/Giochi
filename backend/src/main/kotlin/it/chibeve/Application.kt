@@ -13,6 +13,8 @@ import io.ktor.server.routing.routing
 import it.chibeve.auth.Auth
 import it.chibeve.auth.accountRoutes
 import it.chibeve.auth.mailDelivery
+import it.chibeve.lobby.LobbyService
+import it.chibeve.lobby.lobbyRoutes
 
 fun main() {
     val config = Config.read()
@@ -22,6 +24,7 @@ fun main() {
         migrate(pool)
         embeddedServer(CIO, host = "0.0.0.0", port = config.port) {
             accountRoutes(Auth(pool), origin, delivery)
+            lobbyRoutes(LobbyService(pool), origin)
             applicationRoutes { databaseReady(pool) }
         }.start(wait = true)
     }
