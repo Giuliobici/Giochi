@@ -2,6 +2,10 @@ package it.chibeve
 
 import it.chibeve.auth.Auth
 import it.chibeve.auth.Reply
+import it.chibeve.lobby.LobbyService
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -150,4 +154,101 @@ class DatabaseTest {
                 auth.cleanup()
             }
         }
+
+    @Test
+    fun lobbyRequiresThreeReadyPlayersAndKeepsGuestCredentialsPrivate() =
+        withDatabase { config ->
+            openDatabase(config).use { pool ->
+                migrate(pool)
+                val auth = Auth(pool)
+                val ip = "192.0.2.44"
+                val anonymous = auth.session("", ip)
+                val fields = mapOf("email" to "lobby@example.invalid", "password" to "fifteen digits and more")
+                val registration = auth.action(
+                    "register",
+                    requireNotNull(anonymous.cookie),
+                    anonymous.body.getValue("csrf"),
+                    ip,
+                    fields,
+                )
+                auth.action(
+                    "verify",
+                    requireNotNull(anonymous.cookie),
+                    anonymous.body.getValue("csrf"),
+                    ip,
+                    mapOf("token" to requireNotNull(registration.message).token),
+                )
+                val signedIn = auth.action(
+                    "login",
+                    requireNotNull(anonymous.cookie),
+                    anonymous.body.getValue("csrf"),
+                    ip,
+                    fields,
+                )
+                val accountCookie = requireNotNull(signedIn.cookie)
+                val accountCsrf = signedIn.body.getValue("csrf")
+                val service = LobbyService(pool)
+
+                val created = service.create(accountCookie, accountCsrf)
+                assertEquals(201, created.status)
+                val lobby = kotlinx.serialization.json.Json.parseToJsonElement(created.body)
+                    .jsonObject.getValue("lobby").jsonObject
+                val code = lobby.getValue("code").jsonPrimitive.content
+
+                val first = service.join(code, "Guest One", false, "")
+                val second = service.join(code, "Guest Two", true, "")
+                assertEquals(201, first.status)
+                assertEquals(201, second.status)
+                assertTrue(first.guestToken != second.guestToken)
+
+                fun guestCredentials(result: it.chibeve.lobby.LobbyResult): Pair<String, String> {
+                    val json = kotlinx.serialization.json.Json.parseToJsonElement(result.body).jsonObject
+                    val own = json.getValue("players").jsonArray
+                        .single { it.jsonObject.getValue("self").jsonPrimitive.content == "true" }
+                        .jsonObject
+                    return requireNotNull(result.guestToken) to own.getValue("csrfToken").jsonPrimitive.content
+                }
+
+                val firstCredentials = guestCredentials(first)
+                val secondCredentials = guestCredentials(second)
+                val beforeReady = service.command(
+                    "start",
+                    code,
+                    accountCookie,
+                    "",
+                    accountCsrf,
+                    kotlinx.serialization.json.buildJsonObject {},
+                )
+                assertEquals(409, beforeReady.status)
+
+                for ((token, csrf) in listOf(firstCredentials, secondCredentials)) {
+                    assertEquals(
+                        200,
+                        service.command(
+                            "ready",
+                            code,
+                            "",
+                            token,
+                            csrf,
+                            kotlinx.serialization.json.buildJsonObject { put("ready", true) },
+                        ).status,
+                    )
+                }
+                val started = service.command(
+                    "start",
+                    code,
+                    accountCookie,
+                    "",
+                    accountCsrf,
+                    kotlinx.serialization.json.buildJsonObject {},
+                )
+                assertEquals(200, started.status)
+                assertEquals(
+                    "playing",
+                    kotlinx.serialization.json.Json.parseToJsonElement(started.body)
+                        .jsonObject.getValue("lobby").jsonObject.getValue("status").jsonPrimitive.content,
+                )
+            }
+        }
+
 }
