@@ -84,7 +84,7 @@
   letter-spacing: 0.04em;
 }
 .ready, .waiting { font-size: 0.85rem; font-weight: 700; }
-.ready { color: #26834c; }
+.ready { color: var(--color-accent); }
 .waiting { opacity: 0.65; }
 .hostControls { display: grid; gap: var(--space-control); }
 .hostControls label { display: grid; gap: var(--space-tight); font-weight: 600; }
