@@ -15,7 +15,8 @@ import io.ktor.server.websocket.WebSockets
 import it.chibeve.auth.Auth
 import it.chibeve.auth.accountRoutes
 import it.chibeve.auth.mailDelivery
-import it.chibeve.lobby.LobbyService
+import it.chibeve.lobby.application.LobbyService
+import it.chibeve.lobby.infrastructure.PostgresLobbyUnitOfWork
 import it.chibeve.lobby.lobbyRoutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +34,7 @@ fun main() {
     val delivery = mailDelivery(origin)
     openDatabase(config).use { pool ->
         migrate(pool)
-        val lobbyService = LobbyService(pool)
+        val lobbyService = LobbyService(PostgresLobbyUnitOfWork(pool))
         val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         cleanupScope.launch {
             while (isActive) {

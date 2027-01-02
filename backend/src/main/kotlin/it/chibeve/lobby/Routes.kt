@@ -19,6 +19,8 @@ import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.send
+import it.chibeve.lobby.application.LobbyResult
+import it.chibeve.lobby.application.LobbyService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -51,7 +53,7 @@ private suspend fun ApplicationCall.reply(result: LobbyResult) {
 private suspend fun ApplicationCall.failure(
     status: Int,
     message: String,
-) = reply(LobbyResult(status, Json.encodeToString(mapOf("error" to message))))
+) = reply(LobbyResult(status, error = message))
 
 private suspend fun ApplicationCall.fields(): JsonObject? {
     if (!request.contentType().match(ContentType.Application.Json)) {

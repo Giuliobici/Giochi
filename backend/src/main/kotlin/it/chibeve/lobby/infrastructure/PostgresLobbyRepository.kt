@@ -1,0 +1,199 @@
+package it.chibeve.lobby.infrastructure
+
+import it.chibeve.lobby.application.LobbyRepository
+import it.chibeve.lobby.application.NewMember
+import it.chibeve.lobby.domain.Intensity
+import it.chibeve.lobby.domain.Lobby
+import it.chibeve.lobby.domain.LobbyChange
+import it.chibeve.lobby.domain.LobbySettings
+import it.chibeve.lobby.domain.LobbyStatus
+import it.chibeve.lobby.domain.Mode
+import it.chibeve.lobby.domain.Player
+import it.chibeve.persistence.execute
+import it.chibeve.persistence.one
+import java.sql.Connection
+import java.util.UUID
+
+internal class PostgresLobbyRepository(
+    private val c: Connection,
+) : LobbyRepository {
+    override fun lock(code: String): UUID? =
+        c.one("SELECT id FROM lobbies WHERE code=? AND expires_at>now() FOR UPDATE", code.uppercase()) { it.getObject(1, UUID::class.java) }
+
+    override fun load(id: UUID): Lobby {
+        val members =
+            c
+                .prepareStatement(
+                    """SELECT id, display_name, is_ready, alcohol_enabled, last_seen_at>now()-interval '45 seconds', points
+                FROM lobby_players WHERE lobby_id=? ORDER BY joined_at, id""",
+                ).use {
+                    it.setObject(1, id)
+                    it.executeQuery().use { rows ->
+                        buildList {
+                            while (rows.next()) {
+                                add(
+                                    Player(
+                                        rows.getObject(1, UUID::class.java),
+                                        rows.getString(2),
+                                        rows.getBoolean(3),
+                                        rows.getBoolean(4),
+                                        rows.getBoolean(5),
+                                        rows.getInt(6),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+        return requireNotNull(
+            c.one("SELECT code, host_player_id, status, mode, intensity, version, round_number FROM lobbies WHERE id=?", id) {
+                Lobby(
+                    id,
+                    it.getString(1),
+                    it.getObject(2, UUID::class.java),
+                    LobbyStatus.valueOf(it.getString(3).uppercase()),
+                    LobbySettings(Mode.valueOf(it.getString(4).uppercase()), Intensity.valueOf(it.getString(5).uppercase())),
+                    it.getLong(6),
+                    it.getInt(7),
+                    members,
+                )
+            },
+        )
+    }
+
+    override fun create(
+        id: UUID,
+        code: String,
+        host: UUID,
+        accountId: UUID,
+    ): Boolean {
+        if (c.execute("INSERT INTO lobbies(id, code, host_player_id) VALUES (?, ?, ?) ON CONFLICT(code) DO NOTHING", id, code, host) ==
+            0
+        ) {
+            return false
+        }
+        check(
+            c.execute(
+                """INSERT INTO lobby_players(id, lobby_id, account_id, display_name, is_ready)
+                SELECT ?, ?, id, COALESCE(left(split_part(email, '@', 1), 20), 'Host'), true FROM accounts WHERE id=?""",
+                host,
+                id,
+                accountId,
+            ) == 1,
+        )
+        return true
+    }
+
+    override fun join(
+        id: UUID,
+        player: NewMember,
+    ) {
+        c.execute(
+            """INSERT INTO lobby_players(id, lobby_id, account_id, guest_token_hash, csrf_token, display_name, alcohol_enabled)
+                VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            player.id,
+            id,
+            player.accountId,
+            player.guestHash,
+            player.guestCsrf,
+            player.name,
+            player.alcohol,
+        )
+    }
+
+    override fun touch(playerId: UUID) {
+        c.execute("UPDATE lobby_players SET last_seen_at=now() WHERE id=?", playerId)
+    }
+
+    override fun renew(id: UUID) {
+        c.execute(
+            "UPDATE lobbies SET expires_at=now()+interval '12 hours' WHERE id=? AND expires_at<now()+interval '11 hours 55 minutes'",
+            id,
+        )
+    }
+
+    override fun replaceHost(
+        id: UUID,
+        host: UUID,
+    ) {
+        c.execute("UPDATE lobbies SET host_player_id=?, version=version+1 WHERE id=? AND host_player_id IS DISTINCT FROM ?", host, id, host)
+    }
+
+    override fun apply(
+        id: UUID,
+        change: LobbyChange,
+    ) {
+        when (change) {
+            is LobbyChange.Ready ->
+                c.execute(
+                    "UPDATE lobby_players SET is_ready=?, last_seen_at=now() WHERE id=?",
+                    change.value,
+                    change.playerId,
+                )
+            is LobbyChange.Alcohol ->
+                c.execute(
+                    "UPDATE lobby_players SET alcohol_enabled=?, last_seen_at=now() WHERE id=?",
+                    change.enabled,
+                    change.playerId,
+                )
+            is LobbyChange.Configure ->
+                c.execute(
+                    "UPDATE lobbies SET mode=?, intensity=? WHERE id=?",
+                    change.settings.mode.name
+                        .lowercase(),
+                    change.settings.intensity.name
+                        .lowercase(),
+                    id,
+                )
+            is LobbyChange.Transfer -> c.execute("UPDATE lobbies SET host_player_id=? WHERE id=?", change.target, id)
+            is LobbyChange.Remove -> {
+                c.execute("UPDATE lobbies SET host_player_id=? WHERE id=?", change.nextHost, id)
+                c.execute("DELETE FROM lobby_players WHERE id=? AND lobby_id=?", change.playerId, id)
+            }
+            LobbyChange.Close -> c.execute("DELETE FROM lobbies WHERE id=?", id)
+            LobbyChange.Start -> c.execute("UPDATE lobbies SET status='playing', round_number=round_number+1 WHERE id=?", id)
+            LobbyChange.Again -> {
+                c.execute("UPDATE lobbies SET status='waiting' WHERE id=?", id)
+                c.execute("UPDATE lobby_players SET is_ready=false WHERE lobby_id=?", id)
+            }
+        }
+    }
+
+    override fun completeRound(
+        id: UUID,
+        losers: List<UUID>,
+    ) {
+        for (player in losers) c.execute("UPDATE lobby_players SET points=points+1 WHERE id=? AND lobby_id=?", player, id)
+        c.execute("UPDATE lobbies SET status='finished' WHERE id=?", id)
+    }
+
+    override fun changed(id: UUID) {
+        c.execute("UPDATE lobbies SET version=version+1, updated_at=now(), expires_at=now()+interval '12 hours' WHERE id=?", id)
+    }
+
+    override fun receiptExists(
+        id: UUID,
+        playerId: UUID,
+        commandId: UUID,
+    ): Boolean =
+        c.one("SELECT 1 FROM lobby_command_receipts WHERE lobby_id=? AND player_id=? AND command_id=?", id, playerId, commandId) { true } ==
+            true
+
+    override fun recordReceipt(
+        id: UUID,
+        playerId: UUID,
+        commandId: UUID,
+    ) {
+        c.execute(
+            "INSERT INTO lobby_command_receipts(lobby_id, player_id, command_id, response) VALUES (?, ?, ?, '{}'::jsonb)",
+            id,
+            playerId,
+            commandId,
+        )
+    }
+
+    override fun cleanup() {
+        c.execute("DELETE FROM lobbies WHERE expires_at<=now()")
+        c.execute("DELETE FROM lobby_command_receipts WHERE created_at<now()-interval '24 hours'")
+    }
+}

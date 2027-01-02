@@ -80,10 +80,16 @@ Ognuno può scegliere la propria preferenza. Nel primo gioco tutti ricevono punt
 | **Storia vera o balla** | Una persona racconta una storia. Gli altri votano per decidere se è vera o inventata. |
 | **Bluff** | Le risposte inventate dai giocatori si mescolano a quella corretta. Ognuno prova a riconoscerla. |
 
-## Architettura prevista
+## Architettura · monolite modulare DDD
 
 - **Frontend** in React e TypeScript, con CSS Modules e due temi basati su variabili CSS.
-- **Backend** in Kotlin con WebSocket. Il server gestisce ruoli, tempi, voti e punteggi. Ogni telefono riceve solo le informazioni che il giocatore può vedere nella fase corrente.
+- **Backend** in Kotlin/Ktor; monolite modulare, senza microservizi o framework DDD aggiuntivi.
+  - **Account**: registrazione, identità, sessioni e mail. La lobby usa un `IdentityGateway` per risolvere l'identità già autenticata.
+  - **Lobby**: aggregate root `Lobby`, membri `Player`, impostazioni e tipi dei comandi; regole di capienza, ready, host e transizioni in `lobby/domain`. Le invarianti sono testabili senza database.
+  - **Game**: aggregate `ImpostorRound` e comandi di gioco in `game/domain`, senza dipendenze da Ktor, JDBC o JSON. I ruoli e i voti segreti vengono proiettati in una vista personale.
+  - **Application**: `LobbyService` coordina i casi d'uso attraverso porte (`LobbyRepository`, `IdentityGateway`, `RoundRepository`, `LobbyUnitOfWork`). Un comando produce un cambiamento tipizzato; la persistenza non decide le regole.
+  - **Infrastructure**: adapter PostgreSQL/JDBC e mapping JSONB del gioco. La unit of work condivide la transazione fra lobby, punteggi, manche e ricevute; acquisisce il lock lobby prima di operare. Nessun ORM o event bus aggiunto.
+  - **Transport**: Ktor REST/WebSocket e `LobbyJson` convertono il protocollo v1 in comandi tipizzati e serializzano unicamente le viste autorizzate. Nessun aggregate persistito viene esposto direttamente.
 - **PostgreSQL** con migrazioni versionate per account, lobby, giocatori, carte personalizzate e stato delle partite. La partita deve poter riprendere anche dopo una disconnessione o un riavvio del server.
 - **Docker** per lo sviluppo locale e il rilascio su Render. Il backend serve anche il frontend sullo stesso dominio.
 

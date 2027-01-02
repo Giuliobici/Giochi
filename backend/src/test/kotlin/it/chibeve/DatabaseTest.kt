@@ -8,7 +8,10 @@ package it.chibeve
 
 import it.chibeve.auth.Auth
 import it.chibeve.auth.Reply
-import it.chibeve.lobby.LobbyService
+import it.chibeve.lobby.application.LobbyService
+import it.chibeve.lobby.body
+import it.chibeve.lobby.command
+import it.chibeve.lobby.infrastructure.PostgresLobbyUnitOfWork
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -72,7 +75,7 @@ class DatabaseTest {
                     ip,
                     fields,
                 )
-                val service = LobbyService(pool)
+                val service = LobbyService(PostgresLobbyUnitOfWork(pool))
                 val created = service.create(requireNotNull(signedIn.cookie), signedIn.body.getValue("csrf"))
                 val code = kotlinx.serialization.json.Json.parseToJsonElement(created.body)
                     .jsonObject.getValue("lobby").jsonObject.getValue("code").jsonPrimitive.content
@@ -250,7 +253,7 @@ class DatabaseTest {
                 )
                 val accountCookie = requireNotNull(signedIn.cookie)
                 val accountCsrf = signedIn.body.getValue("csrf")
-                val service = LobbyService(pool)
+                val service = LobbyService(PostgresLobbyUnitOfWork(pool))
 
                 val created = service.create(accountCookie, accountCsrf)
                 assertEquals(201, created.status)
@@ -265,7 +268,7 @@ class DatabaseTest {
                 assertEquals(201, second.status)
                 assertTrue(first.guestToken != second.guestToken)
 
-                fun guestCredentials(result: it.chibeve.lobby.LobbyResult): Pair<String, String> {
+                fun guestCredentials(result: it.chibeve.lobby.application.LobbyResult): Pair<String, String> {
                     val json = kotlinx.serialization.json.Json.parseToJsonElement(result.body).jsonObject
                     val own = json.getValue("players").jsonArray
                         .single { it.jsonObject.getValue("self").jsonPrimitive.content == "true" }
