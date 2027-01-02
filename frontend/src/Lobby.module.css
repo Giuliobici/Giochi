@@ -1,0 +1,131 @@
+.panel {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 46rem;
+  justify-self: center;
+  padding: var(--space-panel);
+  border: var(--border-panel);
+  border-radius: var(--radius-panel);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-card);
+  color: var(--color-ink);
+}
+
+.heading { display: grid; gap: var(--space-tight); }
+.heading h2 { font: var(--font-heading); }
+.heading p { color: inherit; opacity: 0.78; }
+.eyebrow {
+  color: var(--color-accent);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.entry, .join, .room { display: grid; gap: var(--space-control); margin-top: var(--space-control); }
+.separator {
+  display: flex;
+  align-items: center;
+  gap: var(--space-item);
+  color: inherit;
+  opacity: 0.65;
+  font-size: 0.85rem;
+}
+.separator::before, .separator::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: currentColor;
+  opacity: 0.25;
+}
+.preference {
+  display: flex;
+  align-items: center;
+  gap: var(--space-item);
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.preference input { width: 1.15rem; height: 1.15rem; accent-color: var(--color-accent); }
+.error, .notice {
+  margin-top: var(--space-control);
+  padding: var(--space-item);
+  border-radius: var(--radius-small);
+  background: var(--color-subtle);
+}
+.error { color: var(--color-error); }
+.code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-control);
+  padding: var(--space-control);
+  border: var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-field);
+}
+.code div { display: grid; gap: var(--space-tight); }
+.code span { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.1em; }
+.code strong { font: var(--font-control); font-size: 1.8rem; letter-spacing: 0.12em; }
+.playerHeading { display: flex; align-items: center; justify-content: space-between; }
+.playerHeading h3 { display: flex; align-items: center; gap: var(--space-tight); font: var(--font-control); }
+.players { display: grid; gap: 0; list-style: none; padding: 0; }
+.players li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-item);
+  padding: 0.7rem 0;
+  border-bottom: var(--border-subtle);
+}
+.playerName { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-tight); font-weight: 600; }
+.playerName small {
+  padding: 0.15rem 0.4rem;
+  border-radius: 999px;
+  background: var(--color-subtle);
+  font-size: 0.65rem;
+  letter-spacing: 0.04em;
+}
+.ready, .waiting { font-size: 0.85rem; font-weight: 700; }
+.ready { color: var(--color-accent); }
+.waiting { opacity: 0.65; }
+.hostControls { display: grid; gap: var(--space-control); }
+.hostControls label { display: grid; gap: var(--space-tight); font-weight: 600; }
+.hostControls select {
+  width: 100%;
+  min-height: 2.9rem;
+  padding: 0.5rem 0.75rem;
+  border: var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-field);
+  color: var(--color-ink);
+  font: inherit;
+}
+.hostControls > small { opacity: 0.7; }
+.started { padding: var(--space-control); background: var(--color-subtle); border-radius: var(--radius-control); }
+@media (max-width: 40rem) {
+  .panel { padding: var(--space-control); }
+  .code { align-items: flex-start; flex-direction: column; }
+}
+.share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-control);
+  align-items: center;
+  justify-content: center;
+}
+.share svg { max-width: 100%; height: auto; }
+.connection { font-size: 0.85rem; opacity: 0.8; }
+.players li { flex-wrap: wrap; }
+.notice { overflow-wrap: anywhere; }
+.game, .result { display: grid; gap: var(--space-control); }
+.game h3 { font: var(--font-heading); }
+.game h4 { font: var(--font-control); }
+.secret, .result {
+  display: grid;
+  padding: var(--space-control);
+  gap: var(--space-item);
+  border: var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-field);
+}
+.secret strong { font: var(--font-heading); color: var(--color-accent); overflow-wrap: anywhere; }
+.clues { display: grid; gap: var(--space-tight); list-style: none; padding: 0; overflow-wrap: anywhere; }
+.voteOptions { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--space-tight); }

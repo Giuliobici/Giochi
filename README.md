@@ -2,7 +2,7 @@
 
 Party game in italiano per **3–10 amici**. Si gioca in tempo reale, ciascuno dal proprio telefono, oppure passandosi un solo dispositivo.
 
-**Stato del progetto** · Sono disponibili la guida alle sette modalità, i due temi e la gestione dell’account. Lobby e partite sono le prossime tappe.
+**Stato del progetto** · Sono disponibili la guida alle sette modalità, i due temi, gli account, la lobby multiplayer e la prima modalità giocabile, Impostore. Le altre sei modalità e il gioco su un solo dispositivo restano in sviluppo.
 
 ## Avvio in locale
 
@@ -18,6 +18,18 @@ docker compose up --build
 Apri [Chi beve?](http://localhost:8080/) e verifica lo [stato del servizio](http://localhost:8080/health). Le email di verifica e recupero arrivano nella [casella locale Mailpit](http://localhost:8025/). Per il login usa l’indirizzo con `localhost` e la porta configurata in Compose. Il database è accessibile solo dalla rete interna di Compose.
 
 Per arrestare lo stack usa `docker compose down`. Il volume locale conserva i dati. Le migrazioni numerate sono in `backend/src/main/resources/db/migration/` e Flyway le applica all’avvio. Il servizio legge `PORT` e risponde con HTTP 503 se non riesce a raggiungere il database dopo l’avvio.
+
+### Configurazione PostgreSQL
+
+Il backend supporta l'unica variabile `DATABASE_URL` (formati `postgresql://` e `postgres://`):
+
+```sh
+DATABASE_URL='postgresql://utente:password@host:5432/nome_db?sslmode=require'
+```
+
+La porta predefinita è 5432. I caratteri riservati in username e password vanno codificati in percent-encoding, ad esempio `%40` per `@`. I parametri JDBC nella query, come `sslmode`, vengono mantenuti. Se l'URL è valorizzato ha precedenza su tutti i valori `DB_*`; un URL non valido blocca l'avvio senza ripiegare su altre credenziali. Non salvare mai un URL reale nel repository.
+
+In Compose, se `DATABASE_URL` è assente o vuoto, resta valida la configurazione locale `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` e `DB_PASSWORD`. Le credenziali del container PostgreSQL locale continuano a essere lette da `DB_NAME`, `DB_USER` e `DB_PASSWORD`.
 
 ## Provare un account
 
@@ -47,13 +59,26 @@ Per modificare solo l’interfaccia, dopo `npm ci` esegui `npm run dev` nella ca
 
 Le regole di Stylelint ed ESLint vietano i colori diretti nei CSS dei componenti e negli attributi SVG. I temi Festa e Notte si trovano in `frontend/src/themes/`. Il selettore aggiorna `data-theme` e salva solo la preferenza grafica nel browser. Per modificare uno stile basta agire sul suo file CSS. Le schede informative sono in `frontend/src/content/modalita.json`. Le soluzioni e i ruoli delle future partite rimangono sul server.
 
-## Come si giocherà
+## Come si gioca online
 
 1. L’host accede al proprio account, crea una lobby e condivide il codice, il link o il QR.
 2. Gli amici entrano anche senza account, scelgono un nome e indicano quando sono pronti.
-3. L’host sceglie modalità e intensità. Con almeno tre giocatori può avviare la partita.
+3. L’host sceglie la modalità e l’intensità. Con almeno tre giocatori online, tutti pronti, può avviare Impostore. Le altre modalità restano consultabili nella guida.
+4. Su ogni telefono compare soltanto il proprio ruolo. In due giri, ogni giocatore invia un indizio di una parola. Il gruppo vota in segreto; l’impostore scoperto ha un tentativo per indovinare.
+5. Il gruppo vince se identifica l’impostore con una maggioranza relativa univoca e l’ultimo tentativo è errato. In caso di parità o mancata identificazione, vince l’impostore. Chi perde riceve un punto; vince chi ha meno punti. È possibile saltare una manche senza punti. L’host può avviarne un’altra; ogni 15 manche compare un promemoria per una pausa acqua.
 
-Ognuno sceglie se giocare con o senza alcol. Chi sceglie di giocare senza alcol riceve punti e vede solo istruzioni senza inviti a bere. È sempre possibile saltare una manche e il gioco prevede pause per bere acqua.
+Il link di invito contiene solamente il codice lobby. Il QR è generato sul dispositivo. Ricaricando la pagina o riaprendo il link sullo stesso browser, il cookie HttpOnly permette di recuperare la propria identità. Il codice non costituisce una credenziale per leggere gli snapshot degli altri.
+
+### Protocollo lobby v1
+
+- `GET /api/v1/lobbies/{code}` restituisce lo snapshot personale; `/{code}/events` invia snapshot WebSocket v1 con `{protocolVersion,type,version,data}`. La versione cresce con i cambiamenti di stato; la presenza può cambiare alla stessa versione.
+- I comandi sono POST JSON, verificano origine, CSRF e appartenenza e richiedono `Idempotency-Key` UUID. Una ricevuta conferma l'esecuzione; un replay restituisce lo snapshot corrente senza riapplicare l'azione. Il comando di uscita rimuove l'identità dalla lobby: un altro tentativo non produce alcun effetto. La creazione e il primo ingresso senza cookie non hanno ancora una chiave idempotente.
+- PostgreSQL serializza i comandi e gli accessi alla stessa lobby. Il socket invia una vista ogni 2 secondi, usa ping/pong (15 secondi) e scade la presenza dopo 45 secondi. Il client usa un watchdog, backoff fino a 15 secondi e polling REST durante le interruzioni. Il ruolo host passa a un membro online dopo la scadenza della presenza; l'host può rimuovere giocatori offline dalla lobby in attesa.
+- Le lobby scadono dopo 12 ore di inattività e vengono ripulite ogni minuto. Il motore Impostore salva una macchina a stati per lobby in JSONB, aggiorna i punteggi nella stessa transazione e proietta solo i dati pubblici e quelli personali autorizzati. Un'uscita a partita in corso annulla la manche senza punti.
+
+Il test `node e2e/lobby.mjs` usa uno stack Compose **temporaneo**, cinque connessioni WebSocket, join, trasferimento, ready, una manche completa, duplicati concorrenti e riconnessione. Con `RESTART_APP=1` riavvia anche il container app nel mezzo della partita; non eseguirlo contro servizi o database reali.
+
+Ognuno può scegliere la propria preferenza. Nel primo gioco tutti ricevono punti e non sono previsti obblighi o istruzioni di consumo di alcol; l’intensità è conservata nella lobby ma non modifica ancora Impostore.
 
 ## Le sette modalità
 
@@ -67,10 +92,16 @@ Ognuno sceglie se giocare con o senza alcol. Chi sceglie di giocare senza alcol 
 | **Storia vera o balla** | Una persona racconta una storia. Gli altri votano per decidere se è vera o inventata. |
 | **Bluff** | Le risposte inventate dai giocatori si mescolano a quella corretta. Ognuno prova a riconoscerla. |
 
-## Architettura prevista
+## Architettura · monolite modulare DDD
 
 - **Frontend** in React e TypeScript, con CSS Modules e due temi basati su variabili CSS.
-- **Backend** in Kotlin con WebSocket. Il server gestisce ruoli, tempi, voti e punteggi. Ogni telefono riceve solo le informazioni che il giocatore può vedere nella fase corrente.
+- **Backend** in Kotlin/Ktor; monolite modulare, senza microservizi o framework DDD aggiuntivi.
+  - **Account**: registrazione, identità, sessioni e mail. La lobby usa un `IdentityGateway` per risolvere l'identità già autenticata.
+  - **Lobby**: aggregate root `Lobby`, membri `Player`, impostazioni e tipi dei comandi; regole di capienza, ready, host e transizioni in `lobby/domain`. Le invarianti sono testabili senza database.
+  - **Game**: aggregate `ImpostorRound` e comandi di gioco in `game/domain`, senza dipendenze da Ktor, JDBC o JSON. I ruoli e i voti segreti vengono proiettati in una vista personale.
+  - **Application**: `LobbyService` coordina i casi d'uso attraverso porte (`LobbyRepository`, `IdentityGateway`, `RoundRepository`, `LobbyUnitOfWork`). Un comando produce un cambiamento tipizzato; la persistenza non decide le regole.
+  - **Infrastructure**: adapter PostgreSQL/JDBC e mapping JSONB del gioco. La unit of work condivide la transazione fra lobby, punteggi, manche e ricevute; acquisisce il lock lobby prima di operare. Nessun ORM o event bus aggiunto.
+  - **Transport**: Ktor REST/WebSocket e `LobbyJson` convertono il protocollo v1 in comandi tipizzati e serializzano unicamente le viste autorizzate. Nessun aggregate persistito viene esposto direttamente.
 - **PostgreSQL** con migrazioni versionate per account, lobby, giocatori, carte personalizzate e stato delle partite. La partita deve poter riprendere anche dopo una disconnessione o un riavvio del server.
 - **Docker** per lo sviluppo locale e il rilascio su Render. Il backend serve anche il frontend sullo stesso dominio.
 
@@ -82,7 +113,7 @@ Il primo traguardo giocabile sarà una partita a **Impostore su cinque telefoni*
 
 ## Render
 
-Il file `render.yaml` descrive un ambiente di prova a Francoforte, con un web service Docker e un database PostgreSQL 17 raggiungibile sulla rete interna. Il servizio legge `PORT` e `RENDER_EXTERNAL_URL` da Render. Il disco del container non conserva dati applicativi. I cinque valori `DB_*` sono collegati al database. Il Blueprint non contiene chiavi e non viene applicato dalla CI.
+Il file `render.yaml` descrive un ambiente di prova a Francoforte, con un web service Docker e un database PostgreSQL 17 raggiungibile sulla rete interna. Il servizio legge `PORT` e `RENDER_EXTERNAL_URL` da Render. Il disco del container non conserva dati applicativi. La variabile `DATABASE_URL` è collegata alla proprietà `connectionString` del database, usando l’URL interno di Render. Il Blueprint non contiene chiavi e non viene applicato dalla CI.
 
 ### Scelta del piano
 

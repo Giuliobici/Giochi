@@ -1,0 +1,170 @@
+// Run only against the disposable Compose stack. Five distinct identities and sockets.
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { setTimeout as pause } from 'node:timers/promises'
+
+const port = Number(process.env.PORT ?? 8080)
+const origin = `http://localhost:${port}`
+const api = `http://127.0.0.1:${port}/api/v1`
+const mail = 'http://127.0.0.1:8025/api/v1'
+const password = randomUUID()
+const email = randomUUID() + '@example.invalid'
+
+async function request(path, { cookie = '', csrf, body, status = 200, method = body === undefined ? 'GET' : 'POST', key, from = origin } = {}) {
+  const response = await fetch(api + path, {
+    method,
+    headers: { Origin: from, Cookie: cookie, ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(key ? { 'Idempotency-Key': key } : {}) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  const data = await response.json()
+  assert.equal(response.status, status, path)
+  return { data, cookie: response.headers.get('set-cookie')?.split(';')[0] }
+}
+
+async function anonymous() {
+  const r = await request('/session')
+  return { cookie: r.cookie, csrf: r.data.csrf }
+}
+const temp = await anonymous()
+await request('/auth/register', { ...temp, body: { email, password }, status: 202 })
+async function verificationToken() {
+  for (let i = 0; i < 40; i++) {
+    const { messages } = await (await fetch(mail + '/messages')).json()
+    for (const message of messages ?? []) {
+      if (!message.To.some(to => to.Address === email)) continue
+      const { Text } = await (await fetch(mail + '/message/' + message.ID)).json()
+      const prefix = origin + '/#verify='
+      const link = Text.split(/\s/).find(word => word.startsWith(prefix))
+      if (link) return link.slice(prefix.length)
+    }
+    await pause(250)
+  }
+  assert.fail('No verification email')
+}
+await request('/auth/verify', { ...temp, body: { token: await verificationToken() } })
+const logged = await request('/auth/login', { ...temp, body: { email, password } })
+const host = { cookie: logged.cookie, csrf: logged.data.csrf }
+const created = await request('/lobbies', { ...host, method: 'POST', status: 201 })
+const code = created.data.lobby.code
+const room = '/lobbies/' + code
+const own = snapshot => snapshot.players.find(p => p.self)
+host.id = own(created.data).id
+const guests = await Promise.all(Array.from({ length: 4 }, async (_, i) => {
+  const anon = await anonymous()
+  const joined = await request(room + '/join', { ...anon, body: { name: 'Ospite ' + i, alcohol: false }, status: 201 })
+  return { cookie: anon.cookie + '; ' + joined.cookie, csrf: own(joined.data).csrfToken, id: own(joined.data).id }
+}))
+const clients = [host, ...guests]
+const sockets = new Set()
+
+async function waitFor(get, label, timeout = 16000) {
+  const end = Date.now() + timeout
+  do {
+    const result = get()
+    if (result) return result
+    await pause(100)
+  } while (Date.now() < end)
+  assert.fail('Timeout: ' + label)
+}
+
+function connect(client) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/api/v1${room}/events`, { headers: { Origin: origin, Cookie: client.cookie } })
+  sockets.add(ws)
+  client.latest = undefined
+  client.socket = ws
+  client.protocolError = undefined
+  ws.addEventListener('message', event => {
+    try {
+      const envelope = JSON.parse(event.data)
+      assert.equal(envelope.protocolVersion, 1)
+      assert.equal(envelope.type, 'snapshot')
+      assert.equal(envelope.version, envelope.data.lobby.version)
+      assert.equal(own(envelope.data).id, client.id)
+      assert.equal(envelope.data.players.filter(p => p.csrfToken).length, 1)
+      client.latest = envelope.data
+    } catch (error) {
+      client.protocolError = error
+    }
+  })
+}
+function observe(client, predicate) {
+  return waitFor(() => {
+    if (client.protocolError) throw client.protocolError
+    return client.latest && predicate(client.latest) ? client.latest : null
+  }, 'snapshot for ' + client.id)
+}
+async function cmd(client, action, body = {}, status = 200, key = randomUUID()) {
+  return (await request(room + '/' + action, { ...client, body, status, key })).data
+}
+
+try {
+  clients.forEach(connect)
+  await Promise.all(clients.map(client => observe(client, s => s.players.length === 5)))
+  await request(room, { status: 403 })
+  await request(room + '/join', { body: { name: {}, alcohol: false }, status: 400 })
+  await request(room + '/join', { ...guests[0], body: { name: 'Ospite 0', alcohol: false } })
+  await cmd(guests[0], 'start', {}, 403)
+  await cmd(host, 'start', {}, 409)
+  await cmd(host, 'transfer', { playerId: guests[0].id })
+  await observe(guests[0], s => own(s).host)
+  await cmd(guests[0], 'transfer', { playerId: host.id })
+  const key = randomUUID()
+  await Promise.all([cmd(guests[0], 'ready', { ready: true }, 200, key), cmd(guests[0], 'ready', { ready: true }, 200, key)])
+  await Promise.all(guests.slice(1).map(guest => cmd(guest, 'ready', { ready: true })))
+  await observe(host, s => s.players.every(p => p.ready))
+  await cmd(host, 'start')
+  const views = await Promise.all(clients.map(client => observe(client, s => s.game?.phase === 'clues')))
+  const spy = clients[views.findIndex(s => s.game.role === 'impostor')]
+  assert.ok(spy)
+  assert.equal(views.filter(s => s.game.role === 'impostor').length, 1)
+  assert.ok(!('word' in spy.latest.game))
+  const word = views.find(s => s.game.role === 'civilian').game.word
+  for (const s of views) assert.ok(!('impostorId' in s.game))
+  // Restore the same room and individual view after closing and reopening a connection.
+  spy.socket.close()
+  connect(spy)
+  assert.equal((await observe(spy, s => s.game?.phase === 'clues')).game.role, 'impostor')
+  if (process.env.RESTART_APP === '1') {
+    for (const client of clients) client.socket.close()
+    execFileSync('docker', ['compose', 'restart', 'app'], { stdio: 'inherit' })
+    let healthy = false
+    for (let i = 0; i < 60 && !healthy; i++) {
+      healthy = await fetch(`http://127.0.0.1:${port}/health`).then(r => r.ok).catch(() => false)
+      if (!healthy) await pause(500)
+    }
+    assert.ok(healthy, 'Application after restart')
+    clients.forEach(connect)
+    await Promise.all(clients.map(client => observe(client, s => s.game?.phase === 'clues')))
+    assert.equal(spy.latest.game.role, 'impostor')
+    assert.ok(!('word' in spy.latest.game))
+  }
+  let state = await observe(host, s => s.game?.phase === 'clues')
+  for (let turn = 0; turn < 10; turn++) {
+    const who = clients.find(c => c.id === state.game.turnPlayerId)
+    const clue = word === 'luce' ? 'idea' : 'luce'
+    await cmd(who, 'clue', { clue })
+    state = await observe(host, s => s.game.clues.length === turn + 1)
+  }
+  assert.equal(state.game.phase, 'vote')
+  await Promise.all(clients.map(client => cmd(client, 'vote', { playerId: client === spy ? clients.find(c => c !== spy).id : spy.id })))
+  await observe(spy, s => s.game?.phase === 'guess')
+  const guessKey = randomUUID()
+  await Promise.all([cmd(spy, 'guess', { guess: word }, 200, guessKey), cmd(spy, 'guess', { guess: word }, 200, guessKey)])
+  const result = await observe(host, s => s.game?.phase === 'result')
+  assert.equal(result.game.outcome, 'impostor')
+  assert.equal(result.game.impostorId, spy.id)
+  assert.ok(result.players.every(p => p.points === (p.id === spy.id ? 0 : 1)))
+  await cmd(host, 'again')
+  await observe(host, s => s.lobby.status === 'waiting')
+  await cmd(host, 'leave')
+  await waitFor(() => guests.some(g => g.latest?.players.length === 4 && own(g.latest).host), 'host handoff')
+  for (const guest of guests) await cmd(guest, 'leave')
+  await request(room, { ...host, status: 404 })
+  await request('/account', { ...host, method: 'DELETE', body: { password } })
+  console.log('Five-client lobby, WebSocket privacy, reconnect, complete Impostore round and concurrent replay passed')
+} finally {
+  for (const ws of sockets) ws.close()
+}

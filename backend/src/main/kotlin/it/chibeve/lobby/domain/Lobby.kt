@@ -1,0 +1,207 @@
+package it.chibeve.lobby.domain
+
+import it.chibeve.shared.domain.Failure
+import it.chibeve.shared.domain.RuleViolation
+import java.util.UUID
+
+internal enum class LobbyStatus { WAITING, PLAYING, FINISHED }
+
+internal enum class Mode { CLASSICO, STIMA, BOMBA, IMPOSTORE, BUGIARDO, STORIA, BLUFF }
+
+internal enum class Intensity { SOFT, MEDIUM, INTENSE }
+
+internal data class LobbySettings(
+    val mode: Mode,
+    val intensity: Intensity,
+)
+
+internal data class Player(
+    val id: UUID,
+    val name: String,
+    val ready: Boolean,
+    val alcohol: Boolean,
+    val online: Boolean,
+    val points: Int,
+)
+
+internal sealed interface LobbyCommand {
+    data class Ready(
+        val value: Boolean,
+    ) : LobbyCommand
+
+    data class Alcohol(
+        val enabled: Boolean,
+    ) : LobbyCommand
+
+    data class Configure(
+        val settings: LobbySettings,
+    ) : LobbyCommand
+
+    data class Transfer(
+        val target: UUID,
+    ) : LobbyCommand
+
+    data class RemoveOffline(
+        val target: UUID,
+    ) : LobbyCommand
+
+    data object Leave : LobbyCommand
+
+    data object Start : LobbyCommand
+
+    data object Again : LobbyCommand
+}
+
+// Commands produce explicit changes; persistence applies them under the owning lobby lock.
+internal sealed interface LobbyChange {
+    data class Ready(
+        val playerId: UUID,
+        val value: Boolean,
+    ) : LobbyChange
+
+    data class Alcohol(
+        val playerId: UUID,
+        val enabled: Boolean,
+    ) : LobbyChange
+
+    data class Configure(
+        val settings: LobbySettings,
+    ) : LobbyChange
+
+    data class Transfer(
+        val target: UUID,
+    ) : LobbyChange
+
+    data class Remove(
+        val playerId: UUID,
+        val nextHost: UUID?,
+    ) : LobbyChange
+
+    data object Close : LobbyChange
+
+    data object Start : LobbyChange
+
+    data object Again : LobbyChange
+}
+
+// Aggregate root. Membership order is oldest first (stable on ties).
+internal data class Lobby(
+    val id: UUID,
+    val code: String,
+    val hostId: UUID?,
+    val status: LobbyStatus,
+    val settings: LobbySettings,
+    val version: Long,
+    val roundNumber: Int,
+    val players: List<Player>,
+) {
+    fun requireOpenForJoin() {
+        waiting()
+        if (players.size >= MAX_PLAYERS) throw RuleViolation(Failure.CONFLICT, "La lobby è al completo.")
+    }
+
+    private fun waiting() {
+        if (status != LobbyStatus.WAITING) throw RuleViolation(Failure.CONFLICT, "La partita è già iniziata.")
+    }
+
+    private fun hostWaiting(
+        actor: UUID,
+        message: String,
+    ) {
+        if (actor != hostId || status != LobbyStatus.WAITING) throw RuleViolation(Failure.FORBIDDEN, message)
+    }
+
+    fun requireMember(actor: UUID) {
+        if (players.none { it.id == actor }) throw RuleViolation(Failure.FORBIDDEN, "Non fai parte di questa lobby.")
+    }
+
+    fun requirePlaying(actor: UUID) {
+        requireMember(actor)
+        if (status != LobbyStatus.PLAYING) throw RuleViolation(Failure.CONFLICT, "Non c'è una manche in corso.")
+    }
+
+    fun hostReplacement(): UUID? {
+        val current = players.find { it.id == hostId }
+        if (current?.online == true) return null
+        return players.firstOrNull { it.online }?.id ?: if (current == null) players.firstOrNull()?.id else null
+    }
+
+    fun decide(
+        actor: UUID,
+        command: LobbyCommand,
+    ): LobbyChange {
+        requireMember(actor)
+        return when (command) {
+            is LobbyCommand.Ready -> {
+                waiting()
+                LobbyChange.Ready(actor, command.value)
+            }
+            is LobbyCommand.Alcohol -> {
+                waiting()
+                LobbyChange.Alcohol(actor, command.enabled)
+            }
+            is LobbyCommand.Configure -> {
+                hostWaiting(actor, "Solo l'host può configurare la lobby.")
+                LobbyChange.Configure(command.settings)
+            }
+            is LobbyCommand.Transfer -> {
+                hostWaiting(actor, "Solo l'host può trasferire il ruolo.")
+                if (players.none { it.id == command.target }) throw RuleViolation(Failure.NOT_FOUND, "Giocatore non trovato.")
+                LobbyChange.Transfer(command.target)
+            }
+            is LobbyCommand.RemoveOffline -> {
+                hostWaiting(actor, "Solo l'host può rimuovere un giocatore offline.")
+                val target = players.find { it.id == command.target }
+                if (target == null || target.online || target.id == actor) {
+                    throw RuleViolation(Failure.CONFLICT, "Il giocatore è online o non è più nella lobby.")
+                }
+                LobbyChange.Remove(target.id, hostId)
+            }
+            LobbyCommand.Leave -> {
+                val remaining = players.filterNot { it.id == actor }
+                if (remaining.isEmpty()) {
+                    LobbyChange.Close
+                } else {
+                    LobbyChange.Remove(
+                        actor,
+                        if (actor ==
+                            hostId
+                        ) {
+                            (remaining.firstOrNull { it.online } ?: remaining.first()).id
+                        } else {
+                            hostId
+                        },
+                    )
+                }
+            }
+            LobbyCommand.Start -> {
+                if (actor != hostId) throw RuleViolation(Failure.FORBIDDEN, "Solo l'host può avviare la partita.")
+                waiting()
+                if (players.size < MIN_PLAYERS || players.any { !it.ready || !it.online }) {
+                    throw RuleViolation(Failure.CONFLICT, "Servono almeno tre giocatori e tutti devono essere online e pronti.")
+                }
+                if (settings.mode != Mode.IMPOSTORE) throw RuleViolation(Failure.CONFLICT, "Questa modalità non è ancora giocabile.")
+                LobbyChange.Start
+            }
+            LobbyCommand.Again -> {
+                if (actor != hostId || status != LobbyStatus.FINISHED) {
+                    throw RuleViolation(Failure.FORBIDDEN, "Solo l'host può preparare una nuova manche.")
+                }
+                LobbyChange.Again
+            }
+        }
+    }
+
+    companion object {
+        const val MIN_PLAYERS = 3
+        const val MAX_PLAYERS = 10
+
+        fun playerName(name: String): String {
+            val cleaned = name.trim()
+            if (cleaned.length !in 2..20 || cleaned.any { it.isISOControl() }) {
+                throw RuleViolation(Failure.INVALID, "Inserisci un nome da 2 a 20 caratteri.")
+            }
+            return cleaned
+        }
+    }
+}

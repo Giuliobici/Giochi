@@ -1,4 +1,5 @@
 import { Account } from './account/Account'
+import { Lobby } from './Lobby'
 import { useRef, useState } from 'react'
 import {
   BookOpen, Bomb, ChevronRight, Drama, GalleryVerticalEnd, MessagesSquare,
@@ -41,6 +42,7 @@ export function App() {
             <BookOpen aria-hidden /> Come si gioca
           </Button>
         </header>
+        <Lobby />
         <section className={styles.catalog} aria-labelledby="modalita">
           <h2 id="modalita">Le modalità</h2>
           <List className={styles.list}>

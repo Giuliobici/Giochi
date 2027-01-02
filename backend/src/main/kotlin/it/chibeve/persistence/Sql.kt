@@ -1,4 +1,4 @@
-package it.chibeve.auth
+package it.chibeve.persistence
 
 import java.sql.Connection
 import java.sql.ResultSet
