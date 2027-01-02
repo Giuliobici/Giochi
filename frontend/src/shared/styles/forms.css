@@ -1,0 +1,87 @@
+/* --- forms --- */
+
+label { display: block; margin: 14px 0 5px; font-size: 0.9rem; font-weight: 500; color: var(--muted); }
+
+input, select, textarea {
+  width: 100%;
+  padding: var(--pad-control);
+  border-radius: var(--radius-control);
+  border: var(--border-w) solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 1rem;
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  /* a field is as wide as its place, never as wide as its content asks */
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* iOS draws a date field at a width of its own and will not shrink it: on a
+   phone it pushed the whole form past the screen, and Safari zoomed the page
+   out to fit. Without the native look it obeys width like any other field. */
+input[type="date"], input[type="datetime-local"], input[type="month"], input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+/* and an empty one keeps the height of a line */
+input::-webkit-date-and-time-value { text-align: left; min-height: 1.45em; }
+
+input[type="range"] { padding: 0; border: none; background: transparent; accent-color: var(--autostrada); height: 28px; cursor: pointer; }
+input[type="color"] { width: 48px; height: 40px; padding: 3px; cursor: pointer; }
+input:focus, select:focus, textarea:focus { outline: 3px solid var(--focus); outline-offset: 0; border-color: var(--text); }
+textarea { resize: vertical; min-height: 66px; }
+
+/* password with the eye to show it: the button sits inside the field's right end */
+.password-field { position: relative; }
+.password-field input { padding-right: 46px; }
+.password-field button { position: absolute; top: 50%; right: 5px; transform: translateY(-50%); }
+
+/* minmax(0, …): a plain 1fr grows to its widest field instead of shrinking it */
+.fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; }
+.fields .full { grid-column: 1 / -1; }
+@media (max-width: 480px) { .fields { grid-template-columns: minmax(0, 1fr); } }
+
+.check { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0 0; color: var(--text); font-size: 0.95rem; }
+/* a yes/no drawn as a switch (#52): still the native checkbox underneath, so
+   the forms read it as before and the keyboard toggles it with space */
+.check input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 42px;
+  height: 24px;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--muted);
+  border-radius: var(--radius-switch);
+  background: var(--panel-2);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.check input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-switch);
+  background: var(--muted);
+  transition: transform 0.15s, background-color 0.15s;
+}
+.check input[type="checkbox"]:checked { background: var(--autostrada); border-color: var(--autostrada); }
+.check input[type="checkbox"]:checked::before { background: var(--autostrada-ink); transform: translateX(18px); }
+.check input[type="checkbox"]:focus { border-color: var(--muted); }
+.check input[type="checkbox"]:checked:focus { border-color: var(--autostrada); }
+.check input[type="checkbox"]:disabled { opacity: 0.5; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .check input[type="checkbox"], .check input[type="checkbox"]::before { transition: none; }
+}
+.check span { display: block; }
+.check .small { color: var(--muted); }
+
+.error { color: var(--stop); font-weight: 500; min-height: 1.2em; margin: 10px 0 0; }
+.hint { font-size: 0.875rem; color: var(--muted); margin: 6px 0 0; }
+.warn { color: var(--warn); font-size: 0.875rem; font-weight: 500; margin: 6px 0 0; }

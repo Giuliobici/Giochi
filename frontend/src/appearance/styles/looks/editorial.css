@@ -1,0 +1,43 @@
+/* ----------------------------------------------------------- 10. Editorial */
+:root[data-style="editorial"], .style-preview[data-style="editorial"] {
+  --font: "Source Sans 3", "Helvetica Neue", system-ui, sans-serif;
+  --font-condensed: "Playfair Display", "Iowan Old Style", Palatino, Georgia, serif;
+  --font-size: 17px; --heading-weight: 500; --heading-spacing: -0.005em;
+  --button-weight: 600; --button-transform: uppercase; --button-spacing: 0.14em; --icon-stroke: 1.5;
+  --radius: 2px; --radius-small: 1px;
+  --accent-bar: 1px; --accent-bar-colour: var(--text);
+  --shadow-raised: 0 30px 80px rgb(30 20 10 / 0.3);
+  --pad-card: 26px; --pad-button: 12px 22px; --pad-button-small: 8px 14px; --pad-control: 12px 14px;
+  --topbar-height: 58px;
+  --speed: 0.3s; --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --topbar-bg: var(--concrete); --topbar-ink: var(--text); --topbar-ink-soft: var(--muted);
+  --topbar-hover: transparent; --topbar-on-bg: transparent; --topbar-on-ink: var(--text);
+  --topbar-line: var(--line); --topbar-edge: inset 0 -1px 0 var(--text);
+  --focus: var(--autostrada);
+}
+@supports (color: light-dark(#000, #fff)) {
+  :root[data-style="editorial"], .style-preview[data-style="editorial"] {
+    --asphalt: light-dark(#1f1a14, #efe6d6); --text: var(--asphalt);
+    --concrete: light-dark(#f4eee2, #14110d);
+    --panel: light-dark(#fbf8f1, #1c1814);
+    --panel-2: light-dark(#ede5d4, #272019);
+    --line: light-dark(#d6cab4, #3b3228);
+    --muted: light-dark(#6a5f4f, #a99b86);
+    --autostrada: light-dark(#6b3f1d, #d8ab7a); --autostrada-ink: light-dark(#fbf8f1, #1c1814);
+    --autostrada-soft: light-dark(#eaddc8, #33281c); --sign: var(--concrete);
+    --segnale: #c9a227; --segnale-ink: #2a1f00;
+    --stop: light-dark(#8c1c13, #e07a6c); --stop-soft: light-dark(#f0d9d2, #3a1d18);
+    --good: light-dark(#3f5a36, #a3c293); --warn: light-dark(#8a5a00, #d9b25a);
+  }
+}
+[data-style="editorial"] button, [data-style="editorial"] a.button { font-size: 0.78rem; }
+[data-style="editorial"] button.small, [data-style="editorial"] a.button.small { font-size: 0.72rem; }
+[data-style="editorial"] .tabs button, [data-style="editorial"] .topbar button { font-size: 0.8rem; }
+[data-style="editorial"] h1 { font-size: 2.6rem; }
+[data-style="editorial"] .card-head h2 { font-style: italic; }
+[data-style="editorial"] .topbar-link { text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.74rem; border-radius: 0; }
+[data-style="editorial"] .topbar-link[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--text); }
+[data-style="editorial"] .topbar-brand { font-style: italic; font-size: 1.5rem; }
+[data-style="editorial"] .topbar-brand .lucide { color: var(--autostrada); }
+[data-style="editorial"] .page { padding-top: 36px; }
+[data-style="editorial"] .tile-value, [data-style="editorial"] .figure-value { font-variant-numeric: lining-nums tabular-nums; }

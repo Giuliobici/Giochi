@@ -2,7 +2,7 @@
 
 Party game in italiano per **3–10 amici**. Si gioca in tempo reale, ciascuno dal proprio telefono.
 
-**Stato del progetto** · Nove giochi multiplayer nella stessa lobby. Prima di invitare gli amici, apri **Un solo telefono** e aggiungi i nomi per giocare a turno sullo stesso dispositivo. Servono un host autenticato e la connessione. In questo caso il codice viene chiuso agli ospiti e il server invia la carta dopo la conferma del passaggio. È una modalità di fiducia tra amici, chi tiene il dispositivo può dichiarare di essere il prossimo giocatore. Per Bomba il passaggio è immediato.
+**Stato del progetto** · Undici giochi multiplayer nella stessa lobby. Prima di invitare gli amici, apri **Un solo telefono** e aggiungi i nomi per giocare a turno sullo stesso dispositivo. Servono un host autenticato e la connessione. In questo caso il codice viene chiuso agli ospiti e il server invia la carta dopo la conferma del passaggio. È una modalità di fiducia tra amici, chi tiene il dispositivo può dichiarare di essere il prossimo giocatore. Per Bomba il passaggio è immediato.
 
 ## Avvio in locale
 
@@ -17,7 +17,7 @@ docker compose up --build
 
 Apri [Chi beve?](http://localhost:8080/) e verifica lo [stato del servizio](http://localhost:8080/health). Per il login usa l’indirizzo con `localhost` e la porta configurata in Compose. Il database è accessibile solo dalla rete interna di Compose.
 
-Per arrestare lo stack usa `docker compose down`. Il volume locale conserva i dati. Le migrazioni numerate sono in `backend/src/main/resources/db/migration/` e Flyway le applica all’avvio. Il servizio legge `PORT` e risponde con HTTP 503 se non riesce a raggiungere il database dopo l’avvio.
+Per arrestare lo stack usa `docker compose down`. Il volume locale conserva i dati. Le migrazioni numerate sono in `db/migrations/` (`NNN_descrizione.sql`): il server le applica all’avvio, in ordine, e le registra in `schema_migrations`. Un database migrato da Flyway (fino alla 0.26) viene riconosciuto al primo avvio e non riceve due volte le stesse migrazioni. Il servizio legge `PORT` e risponde con HTTP 503 se non riesce a raggiungere il database dopo l’avvio.
 
 ### Configurazione PostgreSQL
 
@@ -33,7 +33,7 @@ In Compose, se `DATABASE_URL` è assente o vuoto, resta valida la configurazione
 
 #### Neon
 
-In **Connect** disattiva **Connection pooling** e copia la stringa diretta. L'applicazione usa già HikariCP (massimo 5 connessioni) e Flyway esegue le migrazioni sulla stessa sorgente. [Neon consiglia una connessione diretta per le migrazioni](https://neon.com/docs/connect/connection-pooling). Su Render imposta la chiave `DATABASE_URL` con il solo URI su una riga, senza virgolette o prefisso `DATABASE_URL=`. Il Blueprint incluso usa invece il database interno di Render.
+In **Connect** disattiva **Connection pooling** e copia la stringa diretta. L'applicazione usa già HikariCP (massimo 5 connessioni) ed esegue le migrazioni sulla stessa sorgente. [Neon consiglia una connessione diretta per le migrazioni](https://neon.com/docs/connect/connection-pooling). Su Render imposta la chiave `DATABASE_URL` con il solo URI su una riga, senza virgolette o prefisso `DATABASE_URL=`. Il Blueprint incluso usa invece il database interno di Render.
 
 ```text
 postgresql://utente:password@host.example.org:5432/neondb?sslmode=require&channel_binding=require
@@ -48,7 +48,7 @@ Il backend traduce `channel_binding` e `connect_timeout` nei rispettivi parametr
 3. Nel profilo puoi uscire, cambiare password confermando quella attuale (le altre sessioni vengono revocate) oppure eliminare l’account. Non esiste un recupero password via email; conserva le tue credenziali.
 4. In locale puoi eseguire `node e2e/account.mjs` dalla radice con lo stack in funzione. Lo script usa un account temporaneo.
 
-Il server usa Argon2id e salva solo le impronte dei token di accesso. Le sessioni durano sette giorni. Il cookie `__Host-chibeve` è Secure, HttpOnly e SameSite=Lax. Le richieste di modifica richiedono l’origine prevista e il token CSRF. I limiti dei tentativi sono conservati in PostgreSQL. Il browser non conserva password o token in localStorage.
+Il server salva le password con scrypt e dei token di accesso solo le impronte. Le password create fino alla 0.26 (Argon2id) restano valide e vengono convertite in scrypt al primo accesso. Le sessioni durano sette giorni. Il cookie `__Host-chibeve` è Secure, HttpOnly e SameSite=Lax. Le richieste di modifica richiedono l’origine prevista e il token CSRF. I limiti dei tentativi sono conservati in PostgreSQL. Il browser non conserva password o token in localStorage.
 
 Il servizio usa `PUBLIC_ORIGIN` oppure `RENDER_EXTERNAL_URL` come origine esatta, senza barra finale. Non sono necessari Mailpit, SMTP, Resend, `MAIL_FROM` o `RESEND_API_KEY`.
 
@@ -56,28 +56,33 @@ La migrazione V6 rinomina il precedente identificatore email in nome utente mant
 
 ## Controlli di sviluppo
 
-Usa Java 21, Maven 3.9, Node.js 24 e Docker per Testcontainers.
+Usa Java 21, Node.js 24 e Docker per Testcontainers. Gradle arriva con il wrapper (`backend/gradlew`).
 
 ```sh
-mvn -B -f backend/pom.xml verify
+cd backend
+./gradlew test      # unità, giochi, architettura: senza infrastruttura
+./gradlew apiTest   # il server vero contro un PostgreSQL usa e getta (serve Docker)
+cd ..
 cd frontend
 npm ci
-npm run lint
+npm run typecheck
 npm test
 npm run build
 ```
 
 Per modificare solo l’interfaccia, dopo `npm ci` esegui `npm run dev` nella cartella `frontend`. La build Docker riunisce i file compilati da Vite e il server Ktor nello stesso servizio. I font sono distribuiti con l’app.
 
-Le regole di Stylelint ed ESLint vietano i colori diretti nei CSS dei componenti e negli attributi SVG. I temi Festa e Notte si trovano in `frontend/src/themes/`. Il selettore aggiorna `data-theme` e salva solo la preferenza grafica nel browser. Per modificare uno stile basta agire sul suo file CSS. Le schede informative sono in `frontend/src/content/modalita.json`. Le soluzioni e i ruoli delle future partite rimangono sul server.
+Ogni pagina è un file `frontend/*.html` con il suo punto di ingresso in `frontend/src/<contesto>/pages/`. I colori vengono solo dai token in `frontend/src/shared/styles/tokens.css`. Gli stili (Festa è quello di base) sono in `frontend/src/appearance/styles/looks/`. La pagina **Aspetto** sceglie stile e tema e salva la preferenza nel browser. Nomi e regole dei giochi sono in `frontend/src/catalogue/domain/modes.json`. Soluzioni e ruoli restano sul server.
 
 ## Come si gioca online
 
 1. L’host accede al proprio account, crea una lobby e condivide il codice, il link o il QR.
 2. Gli amici entrano anche senza account, scelgono un nome e indicano quando sono pronti.
 3. L’host seleziona uno o più giochi. I numeri sui pulsanti indicano l’ordine. A fine manche l’host prepara la successiva, tutti si dichiarano nuovamente pronti e il gioco successivo passa in testa. La sequenza si ripete finché il gruppo vuole e si può modificare in attesa. Codice, punti e mazzi restano nella lobby.
-4. In Impostore si gira la carta privata per scoprire il ruolo. Toccala ancora per coprirla. Dopo due giri di indizi il gruppo vota e l’impostore scoperto ha un tentativo per indovinare.
-5. Il gruppo vince se identifica l’impostore con una maggioranza relativa univoca e l’ultimo tentativo è errato. In caso di parità o mancata identificazione, vince l’impostore. Chi perde riceve un punto; vince chi ha meno punti. È possibile saltare una manche senza punti. L’host può avviarne un’altra; ogni 15 manche compare un promemoria per una pausa acqua.
+4. I giocatori sono disposti intorno a un tavolo. In attesa l’host li trascina dove sono seduti davvero: l’ordine vale per tutti, decide i turni e a chi si passa la Bomba. Chi entra dopo si siede in fondo.
+5. Ogni gioco mostra quanti sorsi costa perdere, da 1 a 5: dipende dal gioco e dall’intensità. Chi perde riceve sempre un solo punto e vince chi ne ha meno.
+6. Per saltare una manche serve la metà più uno di chi è online. Il voto si può ritirare. Con un solo telefono basta un tocco. Una manche saltata non vale punti.
+7. Ogni 15 manche compare un promemoria per una pausa acqua.
 
 Il link di invito contiene solamente il codice lobby. Il QR è generato sul dispositivo. Ricaricando la pagina o riaprendo il link sullo stesso browser, il cookie HttpOnly permette di recuperare la propria identità. Il codice non costituisce una credenziale per leggere gli snapshot degli altri.
 
@@ -90,7 +95,7 @@ Il link di invito contiene solamente il codice lobby. Il QR è generato sul disp
 
 Il test `node e2e/lobby.mjs` usa uno stack Compose **temporaneo**, cinque connessioni WebSocket, join, trasferimento, ready, una manche completa, duplicati concorrenti e riconnessione. Con `RESTART_APP=1` riavvia anche il container app nel mezzo della partita; non eseguirlo contro servizi o database reali.
 
-Le penalità valgono un punto. Solo chi attiva la preferenza per le bevande alcoliche può vedere anche un suggerimento facoltativo sul proprio telefono. L’intensità accorcia la durata casuale di Bomba. Le altre nuove modalità hanno un limite di due minuti per fase. Il server controlla la scadenza a ogni lettura o comando, anche dopo un riavvio. Tutti possono saltare senza punti.
+Solo chi attiva la preferenza per le bevande alcoliche può vedere anche un suggerimento facoltativo sul proprio telefono. L’intensità accorcia la durata casuale di Bomba. Le altre nuove modalità hanno un limite di due minuti per fase. Il server controlla la scadenza a ogni lettura o comando, anche dopo un riavvio.
 
 ## Le undici modalità
 
@@ -99,8 +104,8 @@ Le penalità valgono un punto. Solo chi attiva la preferenza per le bevande alco
 | **Classico** | Si pescano carte con i nomi dei giocatori, regole valide per più turni e carte create dal gruppo. |
 | **Stima** | Ognuno invia un numero in segreto. Perde chi si allontana di più dalla risposta corretta. |
 | **Bomba** | Un tocco passa la bomba a un altro telefono. Nessuno sa quando scadrà il tempo. |
-| **Impostore** | Tutti tranne una persona conoscono la parola segreta. Il gruppo vota per scoprire l’impostore. |
-| **Chi sta mentendo** | Una persona riceve una domanda diversa. Dopo le risposte, il gruppo vota per individuarla. |
+| **Impostore** | Tutti tranne una persona conoscono la parola segreta. Si gioca a voce: una parola a testa per due giri, poi si vota sul telefono. L’impostore scoperto dice la parola ad alta voce e uno degli altri segna se è giusta. In caso di parità vince l’impostore. |
+| **Chi sta mentendo** | Una persona riceve una domanda diversa. Si risponde a voce, tutti insieme. Poi compare la domanda comune e il gruppo vota. |
 | **Storia vera o balla** | Una persona racconta una storia. Gli altri votano per decidere se è vera o inventata. |
 | **Chi è più propenso a…?** | Voto segreto, anche per sé. Si rivota tra i più votati e, se serve, si cambia domanda tra i finalisti rimasti. Dopo tre votazioni i primi a pari merito prendono un punto ciascuno. Con intensità Intensa tutti devono scegliere 18+ per la variante piccante. Un rifiuto o il timeout mantiene la domanda normale. |
 | **Nota lampo** | Il DJ (host a inizio manche) sceglie un file audio locale o un lettore esterno. Il lettore integrato riproduce i primi 10, 6 o 3 secondi in base all’intensità. Tutti ascoltano nella stanza. Il server riceve solo il titolo e le risposte, confrontati ignorando maiuscole, accenti, spazi e punteggiatura. Un punto per errore o assenza. Se nessuno risponde la manche è annullata. |
@@ -116,26 +121,22 @@ Stima usa misure arrotondate dalle schede NASA con il collegamento in ogni riga.
 
 ## Architettura · monolite modulare DDD
 
-- **Frontend** in React e TypeScript, con CSS Modules e due temi basati su variabili CSS.
-- **Backend** in Kotlin/Ktor; monolite modulare, senza microservizi o framework DDD aggiuntivi.
-  - **Account**: registrazione, credenziali e sessioni. La lobby usa un `IdentityGateway` per risolvere l'identità già autenticata.
-  - **Lobby**: aggregate root `Lobby`, membri `Player`, impostazioni e tipi dei comandi; regole di capienza, ready, host e transizioni in `lobby/domain`. Le invarianti sono testabili senza database.
-  - **Game**: aggregate `ImpostorRound` e comandi di gioco in `game/domain`, senza dipendenze da Ktor, JDBC o JSON. I ruoli e i voti segreti vengono proiettati in una vista personale.
-  - **Application**: `LobbyService` coordina i casi d'uso attraverso porte (`LobbyRepository`, `IdentityGateway`, `RoundRepository`, `LobbyUnitOfWork`). Un comando produce un cambiamento tipizzato; la persistenza non decide le regole.
-  - **Infrastructure**: adapter PostgreSQL/JDBC e mapping JSONB del gioco. La unit of work condivide la transazione fra lobby, punteggi, manche e ricevute; acquisisce il lock lobby prima di operare. Nessun ORM o event bus aggiunto.
-  - **Transport**: Ktor REST/WebSocket e `LobbyJson` convertono il protocollo v1 in comandi tipizzati e serializzano unicamente le viste autorizzate. Nessun aggregate persistito viene esposto direttamente.
+- **Frontend** in React e TypeScript, una pagina HTML per schermata, diviso negli stessi contesti del server.
+- **Backend** in Kotlin/Ktor, diviso in contesti (`identity`, `lobby`, `game`), ognuno con `domain`, `application`, `infrastructure` e `web`. `platform` contiene la tecnologia condivisa. `ArchitectureTest` controlla che i confini siano rispettati.
+  - **Lobby**: l’aggregate `Lobby` decide chi può fare cosa (host, pronti, posti, salto) e produce un cambiamento tipizzato, che la persistenza applica.
+  - **Game**: un file per gioco in `game/domain/modes`, più `ImpostorRound`. Ogni giocatore riceve solo la propria vista.
+  - Lobby, punti, manche e ricevute cambiano nella stessa transazione, sotto il lock della lobby.
+  - `CLAUDE.md` descrive cartelle e vincoli nel dettaglio.
 - **PostgreSQL** con migrazioni versionate per account, lobby, giocatori, carte personalizzate e stato delle partite. La partita deve poter riprendere anche dopo una disconnessione o un riavvio del server.
 - **Docker** per lo sviluppo locale e il rilascio su Render. Il backend serve anche il frontend sullo stesso dominio.
 
 ## Sviluppo e rilasci
 
-Ogni funzionalità ha un branch dedicato e una pull request verso `main`. Il workflow `.github/workflows/ci.yml` esegue lint, test, build e avvio di prova di Docker Compose per ogni PR verso `main`. I rilasci su Render richiedono una conferma separata.
+Ogni funzionalità ha un branch dedicato e una pull request verso `main`. Il workflow `.github/workflows/tests.yml` esegue build delle pagine, test Kotlin, test delle API, avvio di prova di Docker Compose con gli script `e2e/` e, per ogni PR, il controllo della versione. I rilasci su Render richiedono una conferma separata.
 
-### Versioni per funzionalità
+### Versioni
 
-La CI mostra la versione prevista nel riepilogo di ogni PR. Il tag Git `v0.N.0` identifica la PR numero N, incluse correzioni e modifiche tecniche. Per esempio, `v0.10.0` identifica Guess the Age e `v0.20.0` la validazione delle risposte. Il numero indica la PR anche quando i merge avvengono fuori ordine. Per ricostruire la cronologia usa `git log --decorate main`.
-
-A ogni push su `main`, il workflow **Versioni delle PR** confronta i merge con i tag remoti. Pubblica i tag mancanti dal più recente, ignora le PR chiuse senza merge e si ferma se trova un tag assegnato a un commit diverso. Un errore di pubblicazione fa fallire il job. Le sole otto revisioni storiche già rifiutate da GitHub sono elencate nel riepilogo finché restano da [ripristinare con un account autorizzato](VERSIONI.md#ripristino-dei-tag-storici). Puoi rieseguire la sincronizzazione da Actions su `main`. I tag identificano il sorgente e sono indipendenti dalle versioni di sviluppo di Maven e npm. Il deploy su Render resta manuale.
+Un solo numero per tutta l’app, nel file `VERSION` alla radice. Ogni merge in `main` lo alza: prima della PR esegui `scripts/bump-version.sh` (`major` per una nuova versione maggiore) e fai il commit del file; la CI rifiuta una PR con una versione non superiore a quella di `main`. Il server la espone su `/api/version` e le pagine la confrontano con la propria per proporre di ricaricare. I tag `v0.N.0` delle PR fino alla 0.26 restano nella storia del repository. Il deploy su Render resta manuale.
 
 Il test multiplayer percorre tutte e undici le modalità con cinque client nella stessa stanza. La CI verifica anche il riavvio durante Impostore.
 
@@ -162,7 +163,7 @@ Fonti ufficiali · [Render Free](https://render.com/docs/free) · [Prezzi](https
 1. Prima di ogni rilascio confermare commit, piano, eventuali costi e autorizzazione. Attendere la revisione e il merge delle PR in ordine. Il primo collegamento del Blueprint può creare subito risorse e avviare il servizio.
 2. Solo dopo l’autorizzazione, collegare `main` al Blueprint con **Auto Sync** disattivato. `autoDeployTrigger` è già impostato su `off` per il servizio. Non abilitare deploy automatici o preview a consumo.
 3. Non occorre configurare un provider email. Se si usa un dominio personalizzato, impostare `PUBLIC_ORIGIN` con l’origine HTTPS esatta e usare quella per tutti gli accessi.
-4. Controllare l’esito di Flyway, la risposta 200 di `/health`, la pagina iniziale e l’accesso. Verificare registrazione immediata e login con un account di prova. Prima di migrazioni successive, predisporre un backup e controllare la compatibilità con la versione precedente.
+4. Controllare nei log l’esito delle migrazioni (`db.migrate-done`), la risposta 200 di `/health`, la pagina iniziale e l’accesso. Verificare registrazione immediata e login con un account di prova. Prima di migrazioni successive, predisporre un backup e controllare la compatibilità con la versione precedente.
 
 ### Più istanze e WebSocket
 

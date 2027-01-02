@@ -57,11 +57,31 @@ await cmd('again')
 await cmd('ready', { ready: true })
 await cmd('start')
 assert.ok(state.lobby.passTo && !state.game)
+// Everybody sees their card, then votes, then somebody who is not the impostor judges.
+const people = state.players.map(p => p.id)
+let spy
+for (const id of people) {
+  assert.ok(!state.game)
+  assert.equal(state.lobby.passTo, id)
+  await cmd('reveal')
+  assert.equal(state.game.phase, 'talk')
+  if (state.game.role === 'impostor') spy = id
+  await cmd('talked')
+}
+for (const id of people) {
+  await cmd('reveal')
+  await cmd('vote', { playerId: id === spy ? people.find(p => p !== spy) : spy })
+}
+assert.ok(state.lobby.passTo && state.lobby.passTo !== spy)
 await cmd('reveal')
-assert.equal(state.game.phase, 'clues')
-await cmd('clue', { clue: 'prato' })
-assert.ok(state.lobby.passTo && !state.game)
+await cmd('judge', { correct: false })
+assert.equal(state.game.outcome, 'group')
+await cmd('again')
+await cmd('ready', { ready: true })
+await cmd('start')
+// One phone is one finger: a single tap drops the hand, card covered or not.
 await cmd('skip')
+assert.equal(state.lobby.status, 'finished')
 await cmd('leave')
 await request('/account', { ...host, method: 'DELETE', body: { password } })
 console.log('Shared phone, private handover, rotation, stale actions and closed room passed')

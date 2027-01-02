@@ -1,0 +1,138 @@
+name: tests
+
+# One job per thing that can break on its own:
+#
+# - `frontend`: TypeScript agrees with itself and Vite can build the pages;
+# - `kotlin`: the domain, the games, the use cases, the architecture test, the
+#   password hashes old and new — no infrastructure needed;
+# - `api`: the real server against a real Postgres, driven over HTTP by
+#   `./gradlew apiTest` — the guards, the refusals, the cookies, the lobby
+#   protocol, the adoption of a Flyway database. Testcontainers starts the
+#   Postgres itself (the runner has Docker), exactly as on a laptop;
+# - `docker`: the image as Render builds it, the stack as compose starts it,
+#   and the browser-side scripts in e2e/ against it (five sockets, a restart).
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    name: Frontend build
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build
+        working-directory: frontend
+        run: npm ci && npm test && npm run build
+
+  kotlin:
+    runs-on: ubuntu-latest
+    name: Kotlin tests
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Tests
+        working-directory: backend
+        run: ./gradlew test
+
+  api:
+    runs-on: ubuntu-latest
+    name: API tests
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: API tests
+        working-directory: backend
+        run: ./gradlew apiTest
+
+  docker:
+    runs-on: ubuntu-latest
+    name: Docker stack and e2e
+    timeout-minutes: 20
+    env:
+      PORT: 18080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Throwaway credentials for Compose
+        run: |
+          password=$(openssl rand -hex 32)
+          echo "::add-mask::$password"
+          echo "DB_PASSWORD=$password" >> "$GITHUB_ENV"
+          echo "DATABASE_URL=postgresql://chibeve:$password@db:5432/chibeve?sslmode=disable" >> "$GITHUB_ENV"
+      - name: Build and start
+        run: docker compose up -d --build
+      - name: User, database and pages on one origin
+        run: |
+          set -o pipefail
+          wait_for_app() {
+            curl -fsS --max-time 5 --retry 30 --retry-all-errors --retry-delay 2 --retry-max-time 90 \
+              "http://127.0.0.1:$PORT/health" | grep -q '"status":"ok"'
+          }
+          wait_for_app
+          uid=$(docker compose exec -T app id -u)
+          test "$uid" -gt 0
+          curl -fsS "http://127.0.0.1:$PORT/" | grep -q '<title>'
+          curl -fsS "http://127.0.0.1:$PORT/api/version" | grep -q "\"version\":\"$(cat VERSION)\""
+          docker compose restart app
+          wait_for_app
+      - name: Accounts without email
+        run: node e2e/account.mjs
+      - name: Five WebSocket clients, every mode, and a restart
+        run: RESTART_APP=1 node e2e/lobby.mjs
+      - name: One phone passed round, and what stays private
+        run: node e2e/shared.mjs
+      - if: failure()
+        run: docker compose logs app
+      - if: always()
+        run: docker compose down -v
+
+  # Every merge into main raises the version: a pull request whose VERSION is
+  # not above main's is refused here, and the ruleset refuses what is red.
+  # (scripts/bump-version.sh does the bump.) On a push there is nothing to
+  # compare against, so it only runs on pull requests.
+  version:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    name: Version
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: VERSION is above main's
+        run: |
+          mine=$(cat VERSION)
+          base=$(git show "origin/${{ github.base_ref }}:VERSION" 2>/dev/null || echo "0.0")
+          echo "main: $base  ·  this pull request: $mine"
+          if [ "$mine" = "$base" ] || [ "$(printf '%s\n%s\n' "$base" "$mine" | sort -V | tail -n1)" != "$mine" ]; then
+            echo "::error file=VERSION::VERSION must be above main's ($base): run scripts/bump-version.sh"
+            exit 1
+          fi

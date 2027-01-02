@@ -1,0 +1,80 @@
+/* --- modal editors --- */
+
+/* The title and the buttons stay put; only the body between them scrolls
+   (#47: on a phone Salva used to be below the last field). No padding on the
+   dialog itself, so a click whose target is the <dialog> is the backdrop. */
+dialog {
+  width: min(560px, calc(100vw - 24px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--text);
+  border: var(--border-w) solid var(--line);
+  border-top: var(--accent-bar) solid var(--accent-bar-colour);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-raised);
+  -webkit-backdrop-filter: var(--surface-filter);
+  backdrop-filter: var(--surface-filter);
+}
+dialog::backdrop { background: rgba(20, 24, 22, 0.55); }
+/* the page behind stays where it is while a dialog is open */
+html:has(dialog[open]) { overflow: hidden; }
+.dialog-frame { display: flex; flex-direction: column; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+.dialog-head { display: flex; align-items: flex-start; gap: 10px; padding: 18px 14px 6px 22px; }
+.dialog-head h2 { flex: 1 1 auto; font-size: 1.6rem; margin: 0; }
+button.dialog-close { margin-top: 2px; }
+button.dialog-close .lucide { width: 1.4em; height: 1.4em; }
+.dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 22px 16px; }
+.dialog-foot { padding: 12px 22px 16px; border-top: var(--border-w) solid var(--line); background: var(--panel); }
+.dialog-foot .error { margin: 0 0 10px; }
+.dialog-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.dialog-actions .spacer { flex: 1 1 auto; }
+.dialog-body .dialog-actions { margin-top: 18px; }
+.dialog-question { flex: 1 1 100%; font-weight: 600; }
+.dialog-actions.asking { justify-content: flex-end; }
+
+/* the optional fields, folded: one line that says what is inside */
+.more { margin-top: 16px; border-top: 1px dashed var(--line); padding-top: 4px; }
+.more > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0 2px;
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 500;
+  list-style: none;
+}
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::before { content: "+"; display: inline-grid; place-items: center; width: 1.3em; height: 1.3em; border: var(--border-w) solid var(--line); border-radius: 50%; font-weight: 600; line-height: 1; }
+.more[open] > summary::before { content: "−"; }
+.more > summary:hover { color: var(--text); }
+
+/* quantity, price, total: three in a row on a phone too, they are one thought */
+
+/* On a phone: a sheet from the bottom, the whole width; a form takes the
+   whole screen, a short message only what it needs. */
+@media (max-width: 560px) {
+  dialog {
+    width: 100%;
+    margin: auto 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    border-radius: var(--radius) var(--radius) 0 0;
+    animation: sheet-up 0.22s ease-out;
+  }
+  .dialog-frame { max-height: 100vh; max-height: 100dvh; }
+  dialog:has(.fields) .dialog-frame { height: 100vh; height: 100dvh; }
+  dialog:has(.fields) { border-radius: 0; }
+  .dialog-head { padding: 14px 8px 6px 16px; }
+  .dialog-head h2 { font-size: 1.4rem; }
+  .dialog-body { padding: 0 16px 16px; }
+  .dialog-foot { padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .dialog-actions:not(.asking) > button { flex: 1 1 auto; }
+  .dialog-actions:not(.asking) > .spacer { display: none; }
+}
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { dialog { animation: none; } }

@@ -1,0 +1,42 @@
+/* ------------------------------------------------------------ 8. Material */
+:root[data-style="material"], .style-preview[data-style="material"] {
+  --font: "Roboto", system-ui, "Segoe UI", sans-serif;
+  --font-condensed: "Roboto", system-ui, "Segoe UI", sans-serif;
+  --heading-weight: 500; --heading-spacing: 0; --button-weight: 500; --button-spacing: 0.01em;
+  --radius: 16px; --radius-small: 8px; --radius-button: 999px; --radius-control: 4px;
+  --accent-bar: 0px; --border-w: 1px;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+  --shadow-button: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+  --shadow-raised: 0 4px 8px 3px rgb(0 0 0 / 0.15), 0 1px 3px rgb(0 0 0 / 0.3), 0 16px 40px rgb(0 0 0 / 0.2);
+  --pad-button: 10px 24px; --pad-button-small: 6px 16px; --pad-control: 13px 14px;
+  --topbar-height: 60px;
+  --speed: 0.2s; --ease: cubic-bezier(0.2, 0, 0, 1);
+  --topbar-bg: var(--panel-2); --topbar-ink: var(--text); --topbar-ink-soft: var(--muted);
+  --topbar-hover: color-mix(in srgb, var(--text) 8%, transparent);
+  --topbar-on-bg: var(--autostrada-soft); --topbar-on-ink: var(--text);
+  --topbar-line: var(--line); --topbar-edge: 0 1px 2px rgb(0 0 0 / 0.2);
+  --focus: var(--autostrada);
+}
+@supports (color: light-dark(#000, #fff)) {
+  :root[data-style="material"], .style-preview[data-style="material"] {
+    --asphalt: light-dark(#1d1b20, #e6e0e9); --text: var(--asphalt);
+    --concrete: light-dark(#fef7ff, #141218);
+    --panel: light-dark(#f7f2fa, #211f26);
+    --panel-2: light-dark(#ece6f0, #2b2930);
+    --line: light-dark(#cac4d0, #49454f);
+    --muted: light-dark(#49454f, #cac4d0);
+    --autostrada: light-dark(#6750a4, #d0bcff); --autostrada-ink: light-dark(#fff, #381e72);
+    --autostrada-soft: light-dark(#e8def8, #4a4458); --sign: var(--panel-2);
+    --segnale: #f9c74f; --segnale-ink: #3a2c00;
+    --stop: light-dark(#b3261e, #e46962); --stop-soft: light-dark(#f9dedc, #3d1f1d);
+    --good: light-dark(#1b6d3d, #7dd99a); --warn: light-dark(#8a5300, #f4bf6b);
+  }
+}
+[data-style="material"] .card, [data-style="material"] .tiles { border-color: transparent; }
+[data-style="material"] button.ghost, [data-style="material"] a.button.ghost { box-shadow: none; background: transparent; border-color: var(--line); color: var(--autostrada); }
+[data-style="material"] button.ghost:hover:not(:disabled), [data-style="material"] a.button.ghost:hover { background: color-mix(in srgb, var(--autostrada) 8%, transparent); border-color: var(--line); }
+[data-style="material"] button:not(.ghost):not(.icon-only):not([role="tab"]):not([role="radio"]):hover:not(:disabled) { box-shadow: 0 2px 6px 2px rgb(0 0 0 / 0.15), 0 1px 2px rgb(0 0 0 / 0.3); }
+[data-style="material"] input:focus, [data-style="material"] select:focus, [data-style="material"] textarea:focus { outline-width: 2px; outline-offset: -1px; border-color: var(--autostrada); }
+[data-style="material"] .tabs { background: transparent; border-color: var(--line); padding: 0; gap: 0; overflow: hidden; }
+[data-style="material"] .tabs button { border-radius: 0; padding: 8px 16px; }
+[data-style="material"] .tabs button[aria-selected="true"] { background: var(--autostrada-soft); border-color: transparent; color: var(--text); }

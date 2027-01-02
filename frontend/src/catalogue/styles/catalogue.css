@@ -1,0 +1,21 @@
+/* --- the home page, and a game wherever it is named --- */
+
+.home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 40px; align-items: center; }
+.home-hero { display: grid; justify-items: center; gap: 12px; text-align: center; }
+.home-hero svg:not(.lucide) { width: 100%; max-width: 22rem; }
+.home-hero p { justify-content: center; font-weight: 500; margin: 0; }
+.home-modes { grid-column: 1 / -1; }
+.code-input { text-transform: uppercase; letter-spacing: 0.2em; font-weight: 600; }
+.code-input::placeholder { opacity: 0.45; }
+
+.mode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.mode-grid li { display: flex; }
+button.mode-tile {
+  width: 100%; justify-content: flex-start; gap: 14px; text-align: left;
+  background: var(--mode-surface); color: var(--text); border-color: var(--line);
+}
+.mode-tile .lucide { width: 28px; height: 28px; }
+.mode-tile strong { display: block; font-family: var(--font-condensed); font-weight: var(--heading-weight); font-size: 1.2rem; line-height: 1.15; }
+.mode-tile small { display: block; margin-top: 2px; font-weight: 400; font-size: 0.875rem; text-transform: none; letter-spacing: normal; }
+
+@media (max-width: 760px) { .home { grid-template-columns: minmax(0, 1fr); } .home-hero svg:not(.lucide) { max-width: 15rem; } }

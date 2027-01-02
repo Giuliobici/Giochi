@@ -1,0 +1,42 @@
+/* --- buttons: the primary one is a sign, the rest are outlines --- */
+
+button, a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--autostrada);
+  color: var(--autostrada-ink);
+  border: var(--border-w) solid var(--button-edge, var(--autostrada));
+  border-radius: var(--radius-button);
+  padding: var(--pad-button);
+  font-family: var(--font);
+  font-size: 1rem;
+  font-weight: var(--button-weight);
+  text-transform: var(--button-transform);
+  letter-spacing: var(--button-spacing);
+  box-shadow: var(--shadow-button);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color var(--speed) var(--ease), border-color var(--speed) var(--ease), color var(--speed) var(--ease),
+    box-shadow var(--speed) var(--ease), transform var(--speed) var(--ease), filter var(--speed) var(--ease);
+}
+
+button:hover:not(:disabled), a.button:hover { filter: brightness(1.08); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.wide, a.button.wide { width: 100%; }
+
+button.ghost, a.button.ghost {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--text);
+}
+button.ghost:hover:not(:disabled), a.button.ghost:hover { border-color: var(--text); filter: none; }
+
+button.danger, a.button.danger { background: var(--stop); border-color: var(--stop); color: #fff; }
+button.ghost.danger { background: transparent; color: var(--stop); border-color: var(--stop); }
+button.small, a.button.small { padding: var(--pad-button-small); font-size: 0.9rem; }
+button.icon-only { padding: 6px; background: transparent; border-color: transparent; color: var(--muted); box-shadow: none; }
+button.icon-only:hover:not(:disabled) { color: var(--text); border-color: var(--line); }
+:root:not([data-style]) { --button-edge: var(--line); }
+:root:not([data-style]) button:active:not(:disabled, .icon-only), :root:not([data-style]) a.button:active { transform: translateY(3px); box-shadow: none; }

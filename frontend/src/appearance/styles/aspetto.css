@@ -1,0 +1,44 @@
+/* ------------------------------------------------- the Aspetto page (aspetto.html) */
+.appearance-section { margin-top: 22px; }
+.appearance-section .theme-picker { margin-top: 0; max-width: 420px; }
+/* a shelf of styles: its name as a ruled line across the page, its cards under it */
+.style-group + .style-group { margin-top: 26px; }
+.style-group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding-bottom: 6px; border-bottom: var(--divider-w) solid var(--line); margin-top: 14px; }
+.style-group-head h3 { margin: 0; }
+.style-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 14px; margin-top: 12px; }
+button.style-card {
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px;
+  padding: 10px 10px 12px; text-align: left; text-transform: none; letter-spacing: normal; font-weight: 400;
+  background: var(--panel); color: var(--text);
+  border: var(--border-w) solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-card);
+  position: relative;
+}
+button.style-card:hover:not(:disabled) { border-color: var(--text); filter: none; }
+button.style-card[aria-checked="true"] { border-color: var(--autostrada); outline: 3px solid var(--autostrada); outline-offset: 1px; }
+.style-card-name { display: flex; align-items: center; gap: 8px; font-family: var(--font-condensed); font-size: 1.25rem; font-weight: var(--heading-weight); text-transform: var(--heading-transform); line-height: 1.1; }
+.style-card-note { font-size: 0.875rem; color: var(--muted); line-height: 1.35; }
+.style-card-on {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 1px 8px; border-radius: 999px;
+  background: var(--autostrada); color: var(--autostrada-ink); font-family: var(--font); font-size: 0.75rem; font-weight: 600; text-transform: none; letter-spacing: normal;
+}
+
+/* A preview is the style itself at a small scale: it carries data-style, so
+   the tokens resolve inside it exactly as they would on the page — the mock
+   below reads them and nothing is drawn by hand per style. */
+.style-preview {
+  display: block; overflow: hidden; height: 132px;
+  background: var(--page-bg); color: var(--text);
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 6px;
+  font-family: var(--font); font-size: 11px; line-height: 1.2;
+}
+.pv-bar { display: flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; background: var(--topbar-bg); color: var(--topbar-ink); box-shadow: var(--topbar-edge); font-family: var(--font-condensed); font-weight: var(--heading-weight); text-transform: var(--heading-transform); font-size: 10px; }
+.pv-bar i { width: 7px; height: 7px; border-radius: 50%; background: var(--segnale); }
+.pv-bar b { margin-left: auto; width: 26px; height: 9px; border-radius: var(--radius-button); background: var(--topbar-on-bg); }
+.pv-body { display: block; padding: 9px 10px; }
+.pv-card { display: block; padding: 8px 9px; background: var(--panel); border: min(var(--border-w), 2px) solid var(--line); border-radius: calc(var(--radius) * 0.6); box-shadow: var(--shadow-card); }
+.pv-title { display: flex; align-items: baseline; gap: 6px; font-family: var(--font-condensed); font-weight: var(--heading-weight); font-style: var(--heading-style); text-transform: var(--heading-transform); letter-spacing: var(--heading-spacing); font-size: 15px; line-height: 1.1; }
+.pv-title small { font-family: var(--font); font-size: 9px; font-weight: 400; color: var(--muted); text-transform: none; letter-spacing: normal; }
+.pv-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.pv-button { padding: 3px 9px; background: var(--autostrada); color: var(--autostrada-ink); border: min(var(--border-w), 2px) solid var(--autostrada); border-radius: var(--radius-button); box-shadow: var(--shadow-button); font-size: 9px; font-weight: var(--button-weight); text-transform: var(--button-transform); letter-spacing: var(--button-spacing); }
+.pv-input { flex: 1 1 auto; height: 17px; background: var(--panel); border: min(var(--border-w), 2px) solid var(--line); border-radius: var(--radius-control); }
+.pv-chip { width: 22px; height: 10px; border-radius: 999px; background: var(--segnale); }

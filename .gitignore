@@ -15,3 +15,6 @@
 **/.kotlin/
 **/playwright-report/
 **/test-results/
+**/build/
+**/.gradle/
+backend/logs/

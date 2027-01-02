@@ -1,0 +1,10 @@
+/* --- Novità --- */
+
+.releases { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
+.release { padding-bottom: 12px; border-bottom: var(--border-w) solid var(--line); }
+.release:last-child { border-bottom: none; }
+.release-head { display: flex; align-items: center; gap: 8px; }
+.release-head h3 { margin: 0; font-size: 1.2rem; }
+.release ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
+.release.unseen ul { color: var(--text); }
+.release li + li { margin-top: 4px; }

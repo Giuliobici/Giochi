@@ -1,0 +1,88 @@
+/* --- the top bar --- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  height: var(--topbar-height);
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0 12px;
+  background: var(--topbar-bg);
+  color: var(--topbar-ink);
+  box-shadow: var(--topbar-edge);
+  overflow-x: auto;
+  font-size: 0.95rem;
+}
+/* The blur of a translucent bar (Cupertino, Vetro) is on a layer of its own
+   and NOT on the bar: a backdrop-filter makes its element the box that
+   position:fixed children are placed in — the account menu, when it was a
+   panel hanging under the bar, was laid out inside it and clipped away. */
+.topbar::before {
+  /* sticky and taking no room, not absolute: the bar scrolls sideways on a
+     phone, and an absolute layer would scroll away with its links */
+  content: ""; position: sticky; left: -12px; flex: 0 0 calc(100% + 24px); align-self: stretch;
+  margin: 0 calc(-100% - 16px) 0 -12px; border-radius: inherit; z-index: -1; pointer-events: none;
+  -webkit-backdrop-filter: var(--topbar-filter); backdrop-filter: var(--topbar-filter);
+}
+.topbar a { text-decoration: none; white-space: nowrap; }
+.topbar button { box-shadow: none; }
+.topbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--topbar-ink);
+  font-family: var(--font-condensed);
+  font-size: 1.35rem;
+  font-weight: var(--heading-weight);
+  text-transform: var(--heading-transform);
+  padding: 4px 12px 4px 2px;
+}
+.topbar-brand .lucide { color: var(--brand-mark); }
+/* a group only where it has a place of its own (the phone, below) */
+.topbar-links { display: contents; }
+.topbar-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--topbar-ink-soft);
+  padding: 6px 10px;
+  border-radius: var(--radius-button);
+  box-shadow: none;
+  font-weight: 500;
+}
+.topbar-link:hover { color: var(--topbar-ink); background: var(--topbar-hover); filter: none; }
+.topbar-link[aria-current="page"] { color: var(--topbar-on-ink); background: var(--topbar-on-bg); }
+.topbar-link.primary { color: var(--topbar-on-ink); background: var(--topbar-on-bg); }
+.topbar-news, .topbar-account { background: transparent; border: 1px solid transparent; font: inherit; font-weight: 500; cursor: pointer; position: relative; }
+/* The bar scrolls sideways when its links do not fit (a phone, an admin's six
+   tabs) — and the account is the last of them: it stays pinned to the right
+   edge, over whatever scrolls under it, or it is the one link nobody finds. */
+.topbar-account {
+  border-color: var(--topbar-line);
+  position: sticky; right: 0; z-index: 1; flex: 0 0 auto;
+  /* the bar's colour over the panel's: a translucent bar (Cupertino) would
+     let the links scrolling underneath show through its account */
+  background: linear-gradient(var(--topbar-bg), var(--topbar-bg)), var(--panel);
+}
+/* the bar's own padding is to its right, and links scroll through it: covered too */
+.topbar-account::after { content: ""; position: absolute; left: calc(100% + 1px); top: -12px; bottom: -12px; width: 12px; background: inherit; }
+.topbar-account[aria-current="page"]::after { background: linear-gradient(var(--topbar-bg), var(--topbar-bg)), var(--panel); }
+.topbar-admin { color: var(--segnale); fill: currentColor; width: 0.9em; height: 0.9em; }
+.topbar-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--segnale);
+  box-shadow: 0 0 0 2px var(--topbar-bg);
+  position: absolute; top: 4px; right: 3px;
+}
+
+/* On a phone the bar would be wider than the screen: icons only below 560px,
+   the labels stay for screen readers (aria-label on each link). */
+@media (max-width: 560px) {
+  .topbar-label { display: none; }
+  .topbar-link { padding: 6px 8px; }
+  h1 { font-size: 1.8rem; }
+}
+:root:not([data-style]) .topbar-dot { background: var(--autostrada); }

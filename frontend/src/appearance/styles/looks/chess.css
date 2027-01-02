@@ -1,0 +1,80 @@
+/* ---------------------------------------------------------------- Chess
+   The look of the app this shell comes from: petrol ink on a cool ground,
+   yellow for where you are. It says everything, shape and palette, so that
+   nothing of Segnaletica shows through. */
+:root[data-style="chess"], .style-preview[data-style="chess"] {
+  --h1-size: 2.7rem;
+  --brand-mark: var(--text);
+  /* type */
+  --font: "Figtree", system-ui, sans-serif;
+  --font-condensed: "Gabarito", "Figtree", system-ui, sans-serif; /* headings and figures */
+  --font-size: 16px;
+  --heading-weight: 800;
+  --heading-transform: none;
+  --heading-spacing: -0.005em;
+  --heading-style: normal;
+  --button-weight: 700;
+  --button-transform: none;
+  --button-spacing: normal;
+  --icon-stroke: 2;
+
+  /* corners */
+  --radius: 14px;
+  --radius-small: 10px;
+  --radius-button: var(--radius-small);
+  --radius-control: var(--radius-small);
+  --radius-switch: 999px;
+
+  /* borders */
+  --border-w: 1px;
+  --divider-w: 1px;
+  --accent-bar: var(--border-w);                    /* the coloured edge on a dialog and a game card */
+  --accent-bar-colour: var(--line);
+
+  /* depth */
+  --shadow-card: none;
+  --shadow-button: none;
+  --shadow-raised: 0 18px 40px rgba(0, 0, 0, 0.25);
+  --surface-filter: none;                /* backdrop-filter of a surface (glass) */
+
+  /* density */
+  --pad-card: 18px;
+  --pad-button: 11px 18px;
+  --pad-button-small: 6px 11px;
+  --pad-control: 10px 12px;
+  --topbar-height: 62px;
+
+  /* motion */
+  --speed: 0.12s;
+  --ease: ease;
+
+  /* the page behind everything, and the bar across the top */
+  --page-bg: var(--concrete);
+  --topbar-bg: var(--panel);
+  --topbar-ink: var(--text);
+  --topbar-ink-soft: var(--text);
+  --topbar-hover: var(--panel-2);
+  --topbar-on-bg: var(--autostrada);                /* the page you are on */
+  --topbar-on-ink: var(--autostrada-ink);
+  --topbar-line: var(--line);
+  --topbar-edge: none;
+  --topbar-filter: none;
+  --focus: var(--reward);
+  --link: var(--autostrada);
+}
+@supports (color: light-dark(#000, #fff)) {
+  :root[data-style="chess"], .style-preview[data-style="chess"] {
+    --asphalt: light-dark(#0e2e36, #e8f1f0); --text: var(--asphalt);
+    --concrete: light-dark(#dce7e6, #0b2027);
+    --panel: light-dark(#ffffff, #12313a);
+    --panel-2: light-dark(#eef4f3, #1a3f49);
+    --line: light-dark(#b9cccb, #2f5862);
+    --muted: light-dark(#45626a, #a3bcbf);
+    --autostrada: light-dark(#0e2e36, #e8f1f0); --autostrada-ink: light-dark(#ffffff, #0e2e36); --sign: #0e2e36;
+    --autostrada-soft: light-dark(#cfdfde, #24505b);
+    --segnale: #ffc93c; --segnale-ink: #0e2e36;
+    --reward: light-dark(#bf2c60, #f27aa3);
+    --stop: light-dark(#b3261e, #f08a80); --stop-soft: light-dark(#f7e0de, #47242a);
+    --good: light-dark(#26702b, #74c98a); --warn: light-dark(#8a5a00, #efb84a);
+  }
+}

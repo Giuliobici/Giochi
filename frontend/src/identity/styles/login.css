@@ -1,0 +1,6 @@
+/* the login page (login.html): the only page with nothing else on it */
+/* the only page with nothing else on it: the card carries the whole screen */
+.page-login .page { max-width: 440px; padding-top: 8vh; }
+.page-login .switch { margin-top: 18px; font-size: 0.9rem; text-align: center; }
+.page-login .switch a { cursor: pointer; }
+.page-login #submit { width: 100%; margin-top: 18px; }

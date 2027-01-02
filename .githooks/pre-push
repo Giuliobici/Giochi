@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# main entra solo da una pull request.
+#
+# Questa è la metà locale della regola: ferma la distrazione (`git push` su main
+# mentre si pensa di essere su un branch), non un attacco — `--no-verify` la
+# salta, ed è giusto così. La metà che conta è il ruleset su GitHub, che rifiuta
+# il push lato server e pretende che i test siano verdi: vedi CLAUDE.md.
+#
+# Attivo solo dopo `git config core.hooksPath .githooks` (una volta per clone).
+set -euo pipefail
+
+PROTECTED="main"
+
+while read -r _local_ref local_sha remote_ref _remote_sha; do
+  [ "$remote_ref" = "refs/heads/$PROTECTED" ] || continue
+
+  # cancellare il branch è un'altra cosa, e la rifiuta il server
+  if [ "$local_sha" = "0000000000000000000000000000000000000000" ]; then continue; fi
+
+  branch=$(git rev-parse --abbrev-ref HEAD)
+  cat >&2 <<MSG
+
+  ✋ push diretto su $PROTECTED rifiutato: ci si arriva da una pull request.
+
+     git switch -c <nome-branch>        # se sei ancora su $PROTECTED
+     git push -u origin <nome-branch>
+     gh pr create --fill                # oppure aprila dal browser
+
+     (sei su "$branch")
+
+MSG
+  exit 1
+done
+
+exit 0

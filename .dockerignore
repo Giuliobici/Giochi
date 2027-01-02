@@ -1,19 +1,13 @@
-**
-!Dockerfile
-!frontend/
-!frontend/src/
-!frontend/src/**
-!frontend/tsconfig.json
-!frontend/package*.json
-!frontend/index.html
-!backend/
-!backend/pom.xml
-!backend/src/
-!backend/src/main/
-!backend/src/main/**
-frontend/node_modules
-frontend/dist
-frontend/coverage
-frontend/.env*
-backend/target
+# What the image build must never see: dependencies and outputs rebuilt inside
+# it, secrets, and the repository's own history.
 **/.git
+**/node_modules
+**/dist
+**/coverage
+**/build
+**/.gradle
+**/.kotlin
+backend/logs
+.env
+.env.*
+e2e

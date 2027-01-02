@@ -1,0 +1,22 @@
+/* --- tabs and period picker: a segmented control --- */
+
+.tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  background: var(--panel-2);
+  border: var(--border-w) solid var(--line);
+  border-radius: var(--radius-button);
+}
+.tabs button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  padding: 6px 14px;
+  font-size: 0.95rem;
+  border-radius: max(0px, calc(var(--radius-button) - 3px));
+  box-shadow: none;
+}
+.tabs button:hover:not([aria-selected="true"]) { color: var(--text); filter: none; }
+.tabs button[aria-selected="true"] { background: var(--autostrada); border-color: var(--autostrada); color: var(--autostrada-ink); }
