@@ -17,6 +17,13 @@ import it.chibeve.auth.accountRoutes
 import it.chibeve.auth.mailDelivery
 import it.chibeve.lobby.LobbyService
 import it.chibeve.lobby.lobbyRoutes
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 fun main() {
     val config = Config.read()
@@ -24,12 +31,24 @@ fun main() {
     val delivery = mailDelivery(origin)
     openDatabase(config).use { pool ->
         migrate(pool)
-        embeddedServer(CIO, host = "0.0.0.0", port = config.port) {
-            install(WebSockets)
-            accountRoutes(Auth(pool), origin, delivery)
-            lobbyRoutes(LobbyService(pool), origin)
-            applicationRoutes { databaseReady(pool) }
-        }.start(wait = true)
+        val lobbyService = LobbyService(pool)
+        val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        cleanupScope.launch {
+            while (isActive) {
+                delay(60_000)
+                runCatching { lobbyService.cleanupExpired() }
+            }
+        }
+        try {
+            embeddedServer(CIO, host = "0.0.0.0", port = config.port) {
+                install(WebSockets)
+                accountRoutes(Auth(pool), origin, delivery)
+                lobbyRoutes(lobbyService, origin)
+                applicationRoutes { databaseReady(pool) }
+            }.start(wait = true)
+        } finally {
+            cleanupScope.cancel()
+        }
     }
 }
 
