@@ -1,0 +1,57 @@
+Sfida|A e B: gara di sguardi.
+Sfida|A, imita qualcuno del gruppo senza dire chi è.
+Sfida|A e B: sasso, carta, forbice al meglio dei tre.
+Sfida|A, di’ tre volte "trentatré trentini" senza sbagliare.
+Sfida|A, resta su una gamba sola fino alla prossima carta.
+Sfida|A, recita la pubblicità dell’oggetto più vicino a te.
+Sfida|A, fai ridere B in 30 secondi.
+Sfida|A, di’ l’alfabeto al contrario partendo dalla G.
+Sfida|A e B: dite insieme un numero da 1 a 5.
+Sfida|A, canticchia una canzone a bocca chiusa.
+Sfida|A, disegna nell’aria un animale con il dito.
+Sfida|A, parla per 20 secondi di tappeti senza dire "ehm".
+Sfida|A, chiudi gli occhi e di’ il colore della maglietta di B.
+Sfida|A e B: braccio di ferro.
+Voto|Chi è più probabile che si sposi a Las Vegas?
+Voto|Chi è più probabile che si addormenti per primo stasera?
+Voto|Chi sopravviverebbe meno in un’apocalisse zombie?
+Voto|Chi risponde ai messaggi dopo tre giorni?
+Voto|Chi diventerebbe famoso per il motivo sbagliato?
+Voto|Chi è più probabile che riscriva all’ex?
+Voto|Chi si perderebbe anche con il navigatore?
+Voto|Chi spende di più in cose inutili?
+Voto|Chi dice "cinque minuti e arrivo" ed è ancora in doccia?
+Voto|Chi sarebbe il peggior coinquilino?
+Non ho mai|Non ho mai mandato un messaggio alla persona di cui stavo parlando male.
+Non ho mai|Non ho mai finto di stare male per saltare un impegno.
+Non ho mai|Non ho mai perso un volo o un treno.
+Non ho mai|Non ho mai guardato il profilo di un ex nell’ultimo mese.
+Non ho mai|Non ho mai riciclato un regalo.
+Non ho mai|Non ho mai pianto per un film d’animazione.
+Non ho mai|Non ho mai detto "sto arrivando" dal letto.
+Non ho mai|Non ho mai dimenticato il nome di qualcuno mentre ci parlavo.
+Non ho mai|Non ho mai cantato al karaoke.
+Non ho mai|Non ho mai avuto una cotta per un amico di un amico.
+Regola|Vietato dire "sì" e "no".|5
+Regola|A è il capo: nessuno parla con A senza chiamarlo "Eccellenza".|6
+Regola|Vietato chiamarsi per nome.|5
+Regola|Vietato indicare con il dito.|6
+Regola|A ha il pollice: quando lo appoggia sul tavolo tutti lo imitano.|8
+Regola|A può parlare solo facendo domande.|3
+Regola|Niente parolacce.|7
+Regola|A deve chiudere ogni frase con "capito?".|4
+Giro|Nomi di gelati, a turno, partendo da A.
+Giro|Città che iniziano con la M, partendo da A.
+Giro|Contate fino a 21, uno per volta: al posto dei multipli di 3 battete le mani.
+Giro|Inventate una storia una parola a testa, partendo da A.
+Giro|A dice una parola, il prossimo una collegata, e così via.
+Giro|Marche di auto, partendo da A.
+Giro|Rime con "bicchiere", partendo da A.
+Verità|A, qual è la scusa peggiore che hai usato quest’anno?
+Verità|A, mostra l’ultima foto della tua galleria.
+Verità|A, di’ il primo pensiero che hai avuto conoscendo B.
+Verità|A, qual è stata la tua figuraccia peggiore?
+Verità|A, chi del gruppo chiameresti alle 4 di notte per un guaio?
+Verità|A, che cosa cerchi su Internet e non ammetteresti mai?
+Verità|A, qual è la tua canzone imbarazzante preferita?
+Verità|A, fai un complimento sincero a B.

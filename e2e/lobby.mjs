@@ -74,11 +74,11 @@ function connect(client) {
     }
   })
 }
-function observe(client, predicate) {
+function observe(client, predicate, timeout) {
   return waitFor(() => {
     if (client.protocolError) throw client.protocolError
     return client.latest && predicate(client.latest) ? client.latest : null
-  }, 'snapshot for ' + client.id)
+  }, 'snapshot for ' + client.id, timeout)
 }
 async function cmd(client, action, body = {}, status = 200, key = randomUUID()) {
   return (await request(room + '/' + action, { ...client, body, status, key })).data
@@ -161,12 +161,66 @@ try {
   const rotated = await cmd(host, 'again')
   assert.equal(rotated.lobby.rotation, 'impostore,stima')
   assert.equal(rotated.lobby.code, second.lobby.code)
+  await cmd(guests[0], 'card', { text: 'Una sfida' }, 403)
+  await cmd(host, 'card', { text: 'A'.repeat(121) }, 400)
+  const custom = await cmd(host, 'card', { text: '@ imita un gatto' })
+  assert.equal(custom.lobby.cardCount, 1)
+  const queue = ['eta', 'bugiardo', 'storia', 'bluff', 'copione', 'classico', 'bomba']
+  await cmd(host, 'configure', { mode: queue[0], rotation: queue.join(','), intensity: 'intense' })
+  const read = async c => (await request(room, c)).data.panel
+  for (const mode of queue) {
+    await Promise.all(clients.map(c => cmd(c, 'ready', { ready: true })))
+    let state = await cmd(host, 'start')
+    assert.equal(state.lobby.mode, mode)
+    const panels = await Promise.all(clients.map(read))
+    const play = async (c, value) => {
+      state = await cmd(c, 'play', { value, token: state.panel.token })
+    }
+    const owner = key => clients[panels.findIndex(p => key in p.options)]
+    if (mode === 'eta' || mode === 'bugiardo' || mode === 'bluff') {
+      if (mode === 'bugiardo') assert.equal(new Set(panels.map(p => p.secret)).size, 2)
+      for (const [i,c] of clients.entries()) {
+        assert.deepEqual(state.panel.lines, {})
+        assert.equal(state.panel.source, undefined)
+        await play(c, String(34 + i))
+      }
+      if (mode === 'eta') assert.match(state.panel.source, /^https:\/\/www.wikidata.org\/wiki\/Q/)
+      else for (const c of clients) {
+        const panel = await read(c)
+        assert.ok(!panel.secret)
+        if (mode === 'bluff') assert.deepEqual(panel.lines, {})
+        await play(c, Object.keys(panel.options)[0])
+      }
+    } else if (mode === 'storia') {
+      const storyteller = owner('open')
+      assert.equal(panels.filter(p => p.secret).length, 1)
+      await play(storyteller, 'open')
+      for (const c of clients.filter(c => c !== storyteller)) await play(c, 'true')
+    } else if (mode === 'copione') {
+      const current = owner('dare')
+      await play(current, 'dare')
+      await play(current, 'done')
+    } else if (mode === 'classico') {
+      if (owner('ok')) await play(owner('ok'), 'ok')
+      else for (const [i,c] of clients.entries()) await play(c, Object.keys(panels[i].options)[0])
+    } else {
+      assert.equal(panels.filter(p => p.options.pass).length, 1)
+      assert.ok(panels.every(p => !('deadline' in p)))
+      const holder = owner('pass')
+      await play(holder, 'pass')
+      assert.ok(!(await read(holder)).options.pass)
+      state = await observe(host, s => s.lobby.mode === 'bomba' && s.panel?.finished, 35000)
+    }
+    assert.equal(state.lobby.status, 'finished', mode)
+    assert.equal(state.lobby.code, code)
+    await cmd(host, 'again')
+  }
   await cmd(host, 'leave')
   await waitFor(() => guests.some(g => g.latest?.players.length === 4 && own(g.latest).host), 'host handoff')
   for (const guest of guests) await cmd(guest, 'leave')
   await request(room, { ...host, status: 404 })
   await request('/account', { ...host, method: 'DELETE', body: { password } })
-  console.log('Five-client lobby, WebSocket privacy, reconnect, complete Impostore round and concurrent replay passed')
+  console.log('Five-client lobby, WebSocket privacy, reconnect, nine modes in one room and concurrent replay passed')
 } finally {
   for (const ws of sockets) ws.close()
 }

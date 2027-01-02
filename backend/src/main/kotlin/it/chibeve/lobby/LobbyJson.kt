@@ -42,6 +42,7 @@ internal fun parseCommand(
         runCatching { UUID.fromString(text("playerId")) }.getOrNull()
             ?: invalid("Giocatore non valido.")
     return when (action) {
+        "card" -> Action.Room(LobbyCommand.Card(text("text")))
         "ready" -> Action.Room(LobbyCommand.Ready(flag("ready")))
         "alcohol" -> Action.Room(LobbyCommand.Alcohol(flag("enabled")))
         "configure" -> {
@@ -156,6 +157,8 @@ internal val LobbyResult.body: String
                             put("version", lobby.version)
                             put("hostPlayerId", lobby.hostId.toString())
                             put("roundNumber", lobby.roundNumber)
+                            put("cardCount", lobby.cards.size)
+                            put("rules", buildJsonArray { lobby.rules.forEach { add(JsonPrimitive(it)) } })
                         },
                     )
                     put(
