@@ -40,5 +40,11 @@
     "title": "Bluff",
     "subtitle": "Una risposta vera, tutte le altre inventate",
     "rules": "Inventate una risposta credibile. Le vostre proposte si mescolano a quella corretta. Votate per scoprire chi ha saputo ingannarvi."
+  },
+  {
+    "id": "eta",
+    "title": "Guess the Age",
+    "subtitle": "Quanti anni ha questa celebrità?",
+    "rules": "Inserite gli anni compiuti oggi. Alla rivelazione controllate il compleanno e confrontate le vostre stime. Chi è più lontano prende un punto, anche a pari merito."
   }
 ]

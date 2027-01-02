@@ -2,7 +2,7 @@ import { Account } from './account/Account'
 import { Lobby } from './Lobby'
 import { useRef, useState } from 'react'
 import {
-  BookOpen, Bomb, ChevronRight, Drama, GalleryVerticalEnd, MessagesSquare,
+  Cake, BookOpen, Bomb, ChevronRight, Drama, GalleryVerticalEnd, MessagesSquare,
   Ruler, Speech, UsersRound, VenetianMask, X,
 } from 'lucide-react'
 import { Button, List, Screen } from './ui/Controls'
@@ -11,6 +11,7 @@ import modes from './content/modalita.json'
 import styles from './App.module.css'
 
 const icons = {
+  eta: Cake,
   classico: GalleryVerticalEnd,
   stima: Ruler,
   bomba: Bomb,

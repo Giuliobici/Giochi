@@ -14,7 +14,7 @@ it('shows a different guide for every mode and closes the dialog', () => {
   const sheet = container.querySelector('main dialog') as HTMLDialogElement
   sheet.showModal = () => { sheet.open = true }
   sheet.close = () => { sheet.open = false }
-  expect(new Set(modes.map(mode => mode.id)).size).toBe(7)
+  expect(new Set(modes.map(mode => mode.id)).size).toBe(8)
   for (const mode of modes) {
     fireEvent.click(screen.getByRole('button', { name: mode.title + ' ' + mode.subtitle }))
     const dialog = screen.getByRole('dialog', { name: mode.title })

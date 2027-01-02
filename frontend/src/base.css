@@ -41,3 +41,5 @@ body:has(dialog[open]) { overflow: hidden; }
   }
 }
 [data-mode] { --mode-surface: var(--mode-color); --mode-icon: var(--color-on-mode); }
+
+[data-mode="eta"] { --mode-color: var(--mode-eta); }

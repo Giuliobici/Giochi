@@ -6,7 +6,7 @@ import java.util.UUID
 
 internal enum class LobbyStatus { WAITING, PLAYING, FINISHED }
 
-internal enum class Mode { CLASSICO, STIMA, BOMBA, IMPOSTORE, BUGIARDO, STORIA, BLUFF }
+internal enum class Mode { ETA, CLASSICO, STIMA, BOMBA, IMPOSTORE, BUGIARDO, STORIA, BLUFF }
 
 internal enum class Intensity { SOFT, MEDIUM, INTENSE }
 
