@@ -92,7 +92,6 @@ internal fun Application.lobbyRoutes(service: LobbyService, origin: String) {
                 val code = call.parameters["code"].orEmpty()
                 val account = call.request.cookies[ACCOUNT_COOKIE].orEmpty()
                 val guest = call.request.cookies[GUEST_COOKIE].orEmpty()
-                var lastVersion = -1L
                 try {
                     while (true) {
                         val result = service.read(code, account, guest)
@@ -102,12 +101,7 @@ internal fun Application.lobbyRoutes(service: LobbyService, origin: String) {
                         }
                         val data = Json.parseToJsonElement(result.body).jsonObject
                         val version = data["lobby"]?.jsonObject?.get("version")?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
-                        if (version != lastVersion) {
-                            send(Frame.Text("""{"protocolVersion":1,"type":"snapshot","version":$version,"data":${result.body}}"""))
-                            lastVersion = version
-                        } else {
-                            send(Frame.Text("""{"protocolVersion":1,"type":"heartbeat","version":$version}"""))
-                        }
+                        send(Frame.Text("""{"protocolVersion":1,"type":"snapshot","version":$version,"data":${result.body}}"""))
                         delay(2000)
                     }
                 } catch (_: Exception) {
