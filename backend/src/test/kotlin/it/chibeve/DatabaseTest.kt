@@ -6,9 +6,6 @@
 
 package it.chibeve
 
-import java.sql.SQLException
-import java.util.concurrent.Callable
-import java.util.concurrent.Executors
 import it.chibeve.auth.Auth
 import it.chibeve.auth.Reply
 import it.chibeve.lobby.LobbyService
@@ -25,6 +22,9 @@ import org.junit.jupiter.api.Order
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestMethodOrder
 import org.testcontainers.postgresql.PostgreSQLContainer
+import java.sql.SQLException
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
 class DatabaseTest {
@@ -77,9 +77,11 @@ class DatabaseTest {
                     .jsonObject.getValue("lobby").jsonObject.getValue("code").jsonPrimitive.content
                 val executor = Executors.newFixedThreadPool(15)
                 try {
-                    val results = executor.invokeAll((1..15).map { index ->
-                        Callable { service.join(code, "Guest $index", false, "") }
-                    }).map { it.get() }
+                    val results = executor.invokeAll(
+                        (1..15).map { index ->
+                            Callable { service.join(code, "Guest $index", false, "") }
+                        },
+                    ).map { it.get() }
                     assertEquals(9, results.count { it.status == 201 })
                     assertEquals(6, results.count { it.status == 409 })
                     val guest = requireNotNull(results.first { it.status == 201 }.guestToken)
