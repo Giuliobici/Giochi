@@ -26,6 +26,11 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Versione prevista al merge
+        working-directory: .
+        run: |
+          node --test scripts/versions.test.mjs
+          node scripts/versions.mjs preview "${{ github.event.pull_request.number }}"
       - run: npm ci
       - run: npm run lint
       - run: npm test
