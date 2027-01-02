@@ -3,6 +3,8 @@ package it.chibeve
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.websocket.WebSockets
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.http.content.staticResources
@@ -23,6 +25,7 @@ fun main() {
     openDatabase(config).use { pool ->
         migrate(pool)
         embeddedServer(CIO, host = "0.0.0.0", port = config.port) {
+            install(WebSockets)
             accountRoutes(Auth(pool), origin, delivery)
             lobbyRoutes(LobbyService(pool), origin)
             applicationRoutes { databaseReady(pool) }
