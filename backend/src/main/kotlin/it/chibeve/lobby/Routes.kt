@@ -21,6 +21,8 @@ import io.ktor.websocket.close
 import io.ktor.websocket.send
 import it.chibeve.lobby.application.LobbyResult
 import it.chibeve.lobby.application.LobbyService
+import it.chibeve.lobby.domain.LobbyStatus
+import it.chibeve.lobby.domain.Mode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -155,7 +157,8 @@ internal fun Application.lobbyRoutes(
                                 .getValue("version")
                                 .jsonPrimitive.content
                         send(Frame.Text("""{"protocolVersion":1,"type":"snapshot","version":$version,"data":${result.body}}"""))
-                        delay(2000)
+                        val bomb = result.view?.lobby?.let { it.settings.mode == Mode.BOMBA && it.status == LobbyStatus.PLAYING }
+                        delay(if (bomb == true) 500 else 2000)
                     }
                 } finally {
                     receiver.cancel()

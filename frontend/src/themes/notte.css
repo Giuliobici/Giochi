@@ -65,6 +65,7 @@
   --shadow-panel: 0 12px 4rem #0008;
   --motion-press: 160ms ease;
   --motion-enter: 210ms ease;
+  --motion-pulse: 600ms ease-in-out;
 }
 
 :root[data-theme="notte"] [data-mode] {

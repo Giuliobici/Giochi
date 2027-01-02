@@ -54,6 +54,7 @@
   --shadow-panel: 0 7px 0 var(--color-ink);
   --motion-press: 140ms ease-out;
   --motion-enter: 180ms ease-out;
+  --motion-pulse: 600ms ease-in-out;
   --color-subtle: #ffffff66;
   --color-field: var(--color-paper);
   --color-error: #ad122e;

@@ -22,7 +22,7 @@ internal class ImpostorGames(
     override fun deal(lobby: Lobby): Round {
         val mode = lobby.settings.mode
         val key = mode.name.lowercase()
-        val extra = if (mode == Mode.CLASSICO)lobby.cards.map { listOf("Vostra", it) } else emptyList()
+        val extra = if (mode == Mode.CLASSICO) lobby.cards.map { listOf("Vostra", it) } else emptyList()
         val cards = decks.getValue(mode) + extra
         val used =
             connection

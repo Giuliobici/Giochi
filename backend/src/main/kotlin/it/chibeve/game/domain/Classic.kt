@@ -52,15 +52,15 @@ internal object Classic : PartyMode {
     ): Party =
         with(round) {
             valid(value in panel(round, player).options)
-            if (card.first() !in setOf("Voto", "Non ho mai"))return end(players.filter { it.toString() == value })
+            if (card.first() !in setOf("Voto", "Non ho mai")) return end(players.filter { it.toString() == value })
             val updated = copy(votes = votes + (player to value))
             if (updated.votes.size == players.size) timeout(updated) else updated
         }
 
     override fun timeout(round: Party): Party =
         with(round) {
-            if (votes.isEmpty())return skipped()
-            if (card.first() == "Non ho mai")return end(votes.filterValues { it == "yes" }.keys.toList())
+            if (votes.isEmpty()) return skipped()
+            if (card.first() == "Non ho mai") return end(votes.filterValues { it == "yes" }.keys.toList())
             val counts = votes.values.groupingBy { it }.eachCount()
             end(players.filter { counts[it.toString()] == counts.values.max() })
         }
