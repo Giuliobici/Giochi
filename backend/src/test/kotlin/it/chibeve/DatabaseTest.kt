@@ -12,9 +12,9 @@ import java.util.concurrent.Executors
 import it.chibeve.auth.Auth
 import it.chibeve.auth.Reply
 import it.chibeve.lobby.LobbyService
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
