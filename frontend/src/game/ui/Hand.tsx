@@ -1,7 +1,10 @@
-import { DoorOpen, ScrollText, SkipForward, Smartphone } from "lucide-react";
+import { ScrollText, SkipForward, Smartphone } from "lucide-react";
+import { useState } from "react";
 import { modeOf } from "../../catalogue/domain/modes";
 import { ModeIcon } from "../../catalogue/ui/ModeIcon";
 import { nameOf, withNames, type Command, type LobbySnapshot } from "../../lobby/domain/lobby";
+import { Leave } from "../../lobby/ui/Leave";
+import { PlayerSheet } from "../../lobby/ui/PlayerSheet";
 import { RoundTable } from "../../lobby/ui/RoundTable";
 import { ImpostorHand } from "./ImpostorHand";
 import { PanelHand } from "./PanelHand";
@@ -11,6 +14,8 @@ import { Sips } from "./Sips";
 export function Hand({ room, busy, command }: { room: LobbySnapshot; busy: boolean; command: Command }) {
   const { lobby, players, panel, game } = room;
   const title = modeOf(lobby.mode)?.title;
+  const host = players.find((player) => player.self)?.host || lobby.shared;
+  const [picked, setPicked] = useState<string>();
   const playing = lobby.status === "playing";
 
   return (
@@ -34,22 +39,24 @@ export function Hand({ room, busy, command }: { room: LobbySnapshot; busy: boole
           : <p>La manche non è disponibile.</p>}
       </section>
 
-      {playing ? (
-        <div className="skip">
+      <div className="skip">
+        {playing ? (<>
           <button type="button" className="ghost" aria-pressed={lobby.skip?.mine} disabled={busy} onClick={() => command("skip")}>
             <SkipForward aria-hidden /> {lobby.skip?.mine ? "Ci ho ripensato, giochiamo" : lobby.shared ? "Salta la manche" : "Vorrei saltare"}
           </button>
           {lobby.skip && !lobby.shared ? (
             <span className="hint" role="status">{lobby.skip.votes}/{lobby.skip.needed} voti per saltare</span>
           ) : null}
-        </div>
-      ) : null}
+        </>) : null}
+        <span className="spacer" />
+        <Leave lobby={lobby} command={command} />
+      </div>
 
-      <RoundTable players={players} active={lobby.passTo ?? game?.starterId}>
+      <RoundTable players={players} shared={lobby.shared} hint={host ? "Tocca un nome per farlo uscire" : undefined} onSelect={host ? setPicked : undefined} active={lobby.passTo ?? game?.starterId}>
         <ModeIcon id={lobby.mode} />
         <span>Meno punti,<br />meglio è</span>
       </RoundTable>
-      <button type="button" className="ghost" disabled={busy} onClick={() => command("leave")}><DoorOpen aria-hidden /> {lobby.shared ? "Chiudi la stanza" : "Lascia la stanza"}</button>
+      {picked ? <PlayerSheet id={picked} room={room} command={command} onClose={() => setPicked(undefined)} /> : null}
     </>
   );
 }

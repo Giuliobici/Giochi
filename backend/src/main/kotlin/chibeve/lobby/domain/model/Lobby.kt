@@ -91,7 +91,7 @@ internal data class Lobby(
             }
             is LobbyCommand.Configure -> {
                 hostWaiting(actor, "Solo l'host può configurare la lobby.")
-                LobbyChange.Configure(command.settings)
+                LobbyChange.Configure(command.settings.opening())
             }
             is LobbyCommand.Transfer -> {
                 if (shared) throw LobbyConflict("Il telefono è condiviso.")
@@ -99,13 +99,17 @@ internal data class Lobby(
                 if (players.none { it.id == command.target }) throw LobbyNotFound("Giocatore non trovato.")
                 LobbyChange.Transfer(command.target)
             }
-            is LobbyCommand.RemoveOffline -> {
-                hostWaiting(actor, "Solo l'host può rimuovere un giocatore offline.")
-                val target = players.find { it.id == command.target }
-                if (target == null || (target.online && !shared) || target.id == actor) {
-                    throw LobbyConflict("Il giocatore è online o non è più nella lobby.")
+            is LobbyCommand.Remove -> {
+                if (actor != hostId) throw LobbyForbidden("Solo l'host può togliere qualcuno dal tavolo.")
+                if (players.none { it.id == command.target }) throw LobbyConflict("Questo giocatore non è più al tavolo.")
+                when {
+                    command.target != actor -> LobbyChange.Remove(command.target, hostId)
+                    !shared -> throw LobbyConflict("Per uscire tu, lascia la stanza.")
+                    else -> {
+                        val heir = players.firstOrNull { it.id != actor } ?: throw LobbyConflict("Sei l'ultimo al tavolo.")
+                        LobbyChange.TakeOver(actor, heir.id)
+                    }
                 }
-                LobbyChange.Remove(target.id, hostId)
             }
             is LobbyCommand.Seats -> {
                 hostWaiting(actor, "Solo l'host può spostare i posti.")
@@ -148,7 +152,8 @@ internal data class Lobby(
                         "In attesa di riconnessione per " + offline.joinToString { it.name },
                     )
                 }
-                val waiting = players.filterNot { it.ready }
+                // the host is ready by starting
+                val waiting = players.filterNot { it.ready || it.id == hostId }
                 if (waiting.isNotEmpty()) throw LobbyConflict("Manca la conferma di " + waiting.joinToString { it.name })
                 if (settings.mode != Mode.IMPOSTORE &&
                     settings.mode !in modules
@@ -161,9 +166,31 @@ internal data class Lobby(
                 if (actor != hostId || status != LobbyStatus.FINISHED) {
                     throw LobbyForbidden("Solo l'host può preparare una nuova manche.")
                 }
-                LobbyChange.Again
+                LobbyChange.Again(settings.next())
             }
         }
+    }
+
+    /**
+     * What it takes to have exactly these names round one phone, in this order.
+     * The host's own row is one of them like any other: it takes the first name
+     * nobody had yet, unless it is claimed.
+     */
+    fun checkTable(
+        actor: UUID,
+        seats: List<LocalSeat>,
+    ): List<LocalSeat> {
+        hostWaiting(actor, "Solo l'host può cambiare i giocatori.")
+        if (!shared && players.size > 1) throw LobbyConflict("Qualcuno è già entrato dal suo telefono.")
+        if (seats.size !in MIN_PLAYERS..MAX_PLAYERS) throw LobbyInvalid("Si gioca da $MIN_PLAYERS a $MAX_PLAYERS persone.")
+        val known = players.map { it.id }
+        val claimed = mutableSetOf<UUID>()
+        // somebody who is not at this table any more is simply a new name
+        val cleaned = seats.map { LocalSeat(it.id?.takeIf { id -> id in known && claimed.add(id) }, playerName(it.name)) }
+        if (cleaned.distinctBy { it.name.lowercase() }.size != cleaned.size) throw LobbyInvalid("Due giocatori hanno lo stesso nome.")
+        if (actor in claimed) return cleaned
+        val first = cleaned.indexOfFirst { it.id == null }
+        return if (first < 0) cleaned else cleaned.mapIndexed { i, seat -> if (i == first) seat.copy(id = actor) else seat }
     }
 
     companion object {

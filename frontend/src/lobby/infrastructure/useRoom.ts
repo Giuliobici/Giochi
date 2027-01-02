@@ -19,6 +19,7 @@ export function useRoom(code: string) {
   const [room, setRoom] = useState<LobbySnapshot | null>(null);
   const [connection, setConnection] = useState<Connection>("connecting");
   const [outside, setOutside] = useState(!code);
+  const [gone, setGone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const latest = useRef(room);
@@ -59,6 +60,7 @@ export function useRoom(code: string) {
       } catch (err) {
         if (gone) return;
         if (err instanceof ApiError && [401, 403, 404].includes(err.status)) {
+          setGone(latest.current !== null);
           latest.current = null;
           setRoom(null);
           setOutside(true);
@@ -140,5 +142,5 @@ export function useRoom(code: string) {
     return done;
   };
 
-  return { room, connection, outside, busy, error, enter, command };
+  return { room, connection, outside, gone, busy, error, enter, command };
 }

@@ -7,6 +7,7 @@ import chibeve.lobby.domain.model.LobbyCommand
 import chibeve.lobby.domain.model.LobbySettings
 import chibeve.lobby.domain.model.LobbyStatus
 import chibeve.game.domain.model.Mode
+import chibeve.lobby.domain.model.LocalSeat
 import chibeve.lobby.domain.model.Player
 import chibeve.shared.domain.DomainError
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -51,8 +52,6 @@ class LobbyDomainTest {
         assertEquals(other.id, offline.hostReplacement())
         assertEquals(LobbyChange.Remove(host.id, other.id), offline.decide(host.id, LobbyCommand.Leave))
         assertEquals(LobbyChange.Close, lobby.copy(players = listOf(host)).decide(host.id, LobbyCommand.Leave))
-        assertThrows(DomainError::class.java) { lobby.decide(host.id, LobbyCommand.RemoveOffline(guest.id)) }
-        assertEquals(LobbyChange.Remove(guest.id, host.id), offline.decide(host.id, LobbyCommand.RemoveOffline(guest.id)))
     }
 
     @Test
@@ -66,7 +65,7 @@ class LobbyDomainTest {
         assertThrows(DomainError::class.java) {
             lobby.copy(status = LobbyStatus.PLAYING).decide(host.id, LobbyCommand.Configure(lobby.settings))
         }
-        assertEquals(LobbyChange.Again, lobby.copy(status = LobbyStatus.FINISHED).decide(host.id, LobbyCommand.Again))
+        assertEquals(LobbyChange.Again(lobby.settings), lobby.copy(status = LobbyStatus.FINISHED).decide(host.id, LobbyCommand.Again))
         assertEquals("Marco", Lobby.playerName("  Marco  "))
         assertThrows(DomainError::class.java) { Lobby.playerName("x") }
     }
@@ -97,5 +96,48 @@ class LobbyDomainTest {
         assertThrows(DomainError::class.java) { lobby.decide(guest.id, LobbyCommand.Seats(order)) }
         assertThrows(DomainError::class.java) { lobby.decide(host.id, LobbyCommand.Seats(order.drop(1))) }
         assertThrows(DomainError::class.java) { lobby.decide(host.id, LobbyCommand.Seats(listOf(other.id, other.id, host.id))) }
+    }
+
+    @Test
+    fun theHostSendsAnybodyAwayAtAnyTimeAndNobodyElseDoes() {
+        for (status in LobbyStatus.entries) {
+            val room = lobby.copy(status = status)
+            assertEquals(LobbyChange.Remove(guest.id, host.id), room.decide(host.id, LobbyCommand.Remove(guest.id)))
+            assertThrows(DomainError::class.java) { room.decide(guest.id, LobbyCommand.Remove(other.id)) }
+            assertThrows(DomainError::class.java) { room.decide(host.id, LobbyCommand.Remove(host.id)) }
+            // on one phone the host is a name like the others, and the phone stays
+            assertEquals(LobbyChange.TakeOver(host.id, guest.id), room.copy(shared = true).decide(host.id, LobbyCommand.Remove(host.id)))
+        }
+    }
+
+    @Test
+    fun theNamesRoundOnePhoneAreOneListAndTheHostIsOneOfThem() {
+        val alone = lobby.copy(players = listOf(host))
+        val names = listOf("Tina", " Luca ", "Bea").map { LocalSeat(null, it) }
+        assertEquals(listOf(LocalSeat(host.id, "Tina"), LocalSeat(null, "Luca"), LocalSeat(null, "Bea")), alone.checkTable(host.id, names))
+        assertThrows(DomainError::class.java) { alone.checkTable(host.id, names.drop(1)) }
+        assertThrows(DomainError::class.java) { alone.checkTable(host.id, names + LocalSeat(null, "tina")) }
+        // others are already in, each on their own phone
+        assertThrows(DomainError::class.java) { lobby.checkTable(host.id, names) }
+        val shared = lobby.copy(shared = true)
+        val back = listOf(LocalSeat(other.id, "Other"), LocalSeat(host.id, "Host"), LocalSeat(UUID.randomUUID(), "Nuova"))
+        assertEquals(listOf(other.id, host.id, null), shared.checkTable(host.id, back).map { it.id })
+        // one id is one person, and the host's row goes to a new name when theirs is gone
+        assertEquals(listOf(other.id, host.id, null), shared.checkTable(host.id, listOf("A1", "B1", "C1").map { LocalSeat(other.id, it) }).map { it.id })
+    }
+
+    @Test
+    fun gamesComeInOrderOrAtRandomWithoutRepeating() {
+        val picked = listOf(Mode.STIMA, Mode.BOMBA, Mode.ETA, Mode.BLUFF)
+        val ordered = LobbySettings(Mode.STIMA, Intensity.MEDIUM, picked)
+        assertEquals(ordered, ordered.opening())
+        assertEquals(picked + picked, generateSequence(ordered) { it.next() }.take(8).map { it.mode }.toList())
+        val random = ordered.copy(random = true)
+        val evening = generateSequence(random.opening()) { it.next() }.take(200).toList()
+        assertEquals(setOf(picked.toSet()), evening.map { it.rotation.toSet() }.toSet())
+        assertEquals(evening.map { it.mode }, evening.map { it.rotation.first() })
+        assertEquals(0, evening.zipWithNext().count { (a, b) -> a.mode == b.mode })
+        assertEquals(true, evening.map { it.mode } != generateSequence(ordered) { it.next() }.take(200).map { it.mode }.toList())
+        assertEquals(Mode.STIMA, random.copy(rotation = listOf(Mode.STIMA)).next().mode)
     }
 }

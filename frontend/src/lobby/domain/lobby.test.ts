@@ -2,7 +2,8 @@
 import { afterEach, expect, it } from "vitest";
 import { invitedCode, roomUrl } from "./invite";
 import type { LobbySnapshot } from "./lobby";
-import { angleOf, chairAt, moved } from "./seating";
+import { angleOf, dropAt, dropped } from "./seating";
+import { openingSetup, refusalOf } from "./setup";
 import { decodeEvent, decodeSnapshot, mergeSnapshot } from "./snapshot";
 
 const snapshot: LobbySnapshot = {
@@ -39,16 +40,44 @@ it("ignores stale responses, takes presence at the same version, and keeps ident
   expect(mergeSnapshot(snapshot, structuredClone(snapshot))).toBe(snapshot);
 });
 
-it("puts everybody at the bottom of their own table, and finds every chair from its direction", () => {
-  for (let n = 1; n <= 10; n++) {
+it("puts everybody at the bottom of their own table, and knows who a finger is on", () => {
+  for (let n = 3; n <= 10; n++) {
     for (let own = 0; own < n; own++) {
       expect(angleOf(own, own, n)).toBe(180);
-      for (let i = 0; i < n; i++) expect(chairAt(angleOf(i, own, n), own, n)).toBe(i);
+      for (let i = 1; i < n; i++) {
+        expect(dropAt(angleOf(i, own, n), 0, own, n)).toEqual({ kind: "swap", with: i });
+        // the gaps beside the one being moved are where they already are
+        expect(dropAt(angleOf(i + 0.5, own, n), 0, own, n)).toEqual(i === n - 1 ? null : { kind: "between", after: i });
+      }
+      expect(dropAt(angleOf(0, own, n), 0, own, n)).toBeNull();
+      expect(dropAt(angleOf(0.5, own, n), 0, own, n)).toBeNull();
     }
   }
 });
 
-it("moves one person and shifts the others over", () => {
-  expect(moved(["a", "b", "c", "d"], 0, 2)).toEqual(["b", "c", "a", "d"]);
-  expect(moved(["a", "b", "c", "d"], 3, 1)).toEqual(["a", "d", "b", "c"]);
+it("swaps two and leaves the others, or squeezes in the short way round", () => {
+  const table = ["a", "b", "c", "d", "e"];
+  expect(dropped(table, 0, { kind: "swap", with: 2 })).toEqual(["c", "b", "a", "d", "e"]);
+  expect(dropped(table, 0, { kind: "between", after: 1 })).toEqual(["b", "a", "c", "d", "e"]);
+  // between d and e, from a: only e moves, not b, c and d
+  expect(dropped(table, 0, { kind: "between", after: 3 })).toEqual(["e", "b", "c", "d", "a"]);
+  for (let from = 0; from < 5; from++) for (let after = 0; after < 5; after++) {
+    if (after === from || (after + 1) % 5 === from) continue;
+    const next = dropped(table, from, { kind: "between", after });
+    const at = next.indexOf(table[from]);
+    expect([next[(at + 4) % 5], next[(at + 1) % 5]]).toEqual([table[after], table[(after + 1) % 5]]);
+  }
+});
+
+it("opens the questions where the host left them, and trusts the room once it is on", () => {
+  const kept = { step: "games" as const, place: "phone" as const, names: [{ id: "1", name: "Tina" }], games: ["stima"], intensity: "soft", random: true };
+  expect(openingSetup(snapshot, null)).toMatchObject({ step: "place", place: undefined, games: [] });
+  expect(openingSetup(snapshot, kept)).toBe(kept);
+  const guests = [...snapshot.players, { ...snapshot.players[0], id: "guest", self: false }];
+  expect(openingSetup({ ...snapshot, players: guests }, kept)).toMatchObject({ step: "people", place: "many" });
+  const shared = { ...snapshot, lobby: { ...snapshot.lobby, shared: true, roundNumber: 2, rotation: "eta,stima" }, players: [...guests, { ...guests[1], id: "third" }] };
+  expect(openingSetup(shared, kept)).toMatchObject({ step: "go", place: "phone", games: ["eta", "stima"] });
+  expect(openingSetup({ ...shared, players: guests }, kept)).toMatchObject({ step: "people", place: "phone" });
+  expect(refusalOf("tina", kept.names)).not.toBe("");
+  expect(refusalOf("Luca", kept.names)).toBe("");
 });
