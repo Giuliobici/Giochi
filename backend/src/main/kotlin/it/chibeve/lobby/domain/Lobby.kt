@@ -152,11 +152,13 @@ internal data class Lobby(
             is LobbyCommand.Card -> {
                 hostWaiting(actor, "Solo l’host può aggiungere carte.")
                 val text = command.text.trim()
-                if (cards.size >= 30 || text.length !in 3..120 || text.any { it.isISOControl() } || text in cards ||
-                    Regex("bev|alcol|alcool|sors|shot|birr|vino|vodka|drink|liquor|ubriac", RegexOption.IGNORE_CASE).containsMatchIn(text)
-                ) {
-                    throw RuleViolation(Failure.INVALID, "Scegli una nuova sfida senza alcol di 3–120 caratteri. Massimo 30 carte.")
-                }
+
+                fun reject(message: String): Nothing = throw RuleViolation(Failure.INVALID, message)
+                if (cards.size >= 30) reject("Hai già aggiunto il massimo di 30 carte.")
+                if (text.length !in 3..120 || text.any { it.isISOControl() }) reject("Scrivi la carta su una riga di 3–120 caratteri.")
+                if (text in cards) reject("Questa carta è già nel mazzo.")
+                val alcohol = Regex("bev|alcol|alcool|sors|shot|birr|vino|vodka|drink|liquor|ubriac", RegexOption.IGNORE_CASE)
+                if (alcohol.containsMatchIn(text)) reject("La carta deve essere adatta anche a chi gioca senza alcol.")
                 LobbyChange.Card(text)
             }
             is LobbyCommand.Ready -> {
@@ -205,9 +207,16 @@ internal data class Lobby(
             LobbyCommand.Start -> {
                 if (actor != hostId) throw RuleViolation(Failure.FORBIDDEN, "Solo l'host può avviare la partita.")
                 waiting()
-                if (players.size < MIN_PLAYERS || players.any { !it.ready || !it.online }) {
-                    throw RuleViolation(Failure.CONFLICT, "Servono almeno tre giocatori e tutti devono essere online e pronti.")
+                if (players.size < MIN_PLAYERS) throw RuleViolation(Failure.CONFLICT, "Servono almeno 3 giocatori per iniziare.")
+                val offline = players.filterNot { it.online }
+                if (offline.isNotEmpty()) {
+                    throw RuleViolation(
+                        Failure.CONFLICT,
+                        "In attesa di riconnessione per " + offline.joinToString { it.name },
+                    )
                 }
+                val waiting = players.filterNot { it.ready }
+                if (waiting.isNotEmpty()) throw RuleViolation(Failure.CONFLICT, "Manca la conferma di " + waiting.joinToString { it.name })
                 if (settings.mode != Mode.IMPOSTORE &&
                     settings.mode !in it.chibeve.game.domain.modules
                 ) {

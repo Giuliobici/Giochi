@@ -90,7 +90,7 @@ export function Lobby() {
     setError('')
     setNotice('')
     try {
-      const response = await fetch('/api/v1/lobbies/' + encodeURIComponent(code.trim().toUpperCase()) + '/join', {
+      const response = await fetch('/api/v1/lobbies/' + encodeURIComponent(code.trim().toUpperCase() || '-') + '/join', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, alcohol }),
@@ -130,6 +130,7 @@ export function Lobby() {
       enter(await parseResponse(response))
       if (action === 'seat') { setSeat(''); setAlcohol(false) }
       if (action === 'card') setCustom('')
+      return true
     } catch (reason) {
       setError(reason instanceof TypeError ? 'Connessione interrotta. Riprova tra poco.' : reason instanceof Error ? reason.message : messageFor(0))
     } finally {
@@ -256,16 +257,13 @@ export function Lobby() {
             <Plus aria-hidden size={19} /> Crea una lobby
           </Button>
           <div className={styles.separator}><span>oppure entra in una lobby</span></div>
-          <form onSubmit={joinLobby} className={styles.join}>
+          <form noValidate onSubmit={joinLobby} className={styles.join}>
             <Field
               label="Il tuo nome"
               name="name"
               value={name}
               onChange={event => setName(event.target.value)}
               placeholder="Come ti chiami?"
-              minLength={2}
-              maxLength={20}
-              required
             />
             <Field
               label="Codice lobby"
@@ -273,10 +271,7 @@ export function Lobby() {
               value={code}
               onChange={event => setCode(event.target.value.toUpperCase())}
               placeholder="Es. A2BC34"
-              minLength={6}
-              maxLength={6}
               autoComplete="off"
-              required
             />
             <label className={styles.preference}>
               <input type="checkbox" checked={alcohol} onChange={event => setAlcohol(event.target.checked)} />
@@ -290,7 +285,7 @@ export function Lobby() {
           {isHost && (shared || snapshot.players.length === 1) && snapshot.players.length < 10 &&
             <details open={shared} className={styles.started}>
               <summary>Un solo telefono</summary>
-              <form className={styles.join} onSubmit={event => {
+              <form noValidate className={styles.join} onSubmit={event => {
                 event.preventDefault()
                 void command('seat', { name: seat, alcohol })
               }}>
@@ -373,12 +368,11 @@ export function Lobby() {
                   })}</div>
                   {order.includes('classico') && <details>
                     <summary>Carte vostre · {snapshot.lobby.cardCount ?? 0}/30</summary>
-                    <form className={styles.join} onSubmit={e => {
+                    <form noValidate className={styles.join} onSubmit={e => {
                       e.preventDefault()
                       void command('card', { text: custom })
                     }}>
-                      <Field label="Sfida senza alcol · @ inserisce un nome" value={custom} required minLength={3}
-                        maxLength={120} onChange={e => setCustom(e.target.value)} placeholder="@ imita un amico" />
+                      <Field label="Sfida senza alcol · @ inserisce un nome" value={custom} onChange={e => setCustom(e.target.value)} placeholder="@ imita un amico" />
                       <Button type="submit" disabled={busy}>Aggiungi al mazzo</Button>
                     </form>
                   </details>}
@@ -394,7 +388,7 @@ export function Lobby() {
                       <option value="intense">Intensa</option>
                     </select>
                   </label>
-                  <Button onClick={() => void command('start')} disabled={busy || !allReady}>
+                  <Button onClick={() => void command('start')} disabled={busy}>
                     <Play size={18} aria-hidden /> Avvia {title(order[0])}
                   </Button>
                   {!allReady && <small>Servono almeno 3 giocatori, tutti online e pronti.</small>}

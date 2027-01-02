@@ -18,7 +18,7 @@ internal object Bomb : PartyMode {
         value: String,
     ): Party =
         with(round) {
-            valid(player == lead && value == "pass")
+            valid(player == lead && value == "pass", "La bomba è già passata a un altro giocatore.")
             copy(players = players.drop(1) + lead, token = UUID.randomUUID().toString())
         }
 

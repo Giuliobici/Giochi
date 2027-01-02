@@ -34,7 +34,7 @@ internal object Birthdays : Numbers(Mode.ETA) {
         player: UUID,
         value: String,
     ): Party {
-        valid(value.toIntOrNull() in 0..120)
+        valid(value.toIntOrNull() in 0..120, "Inserisci gli anni compiuti, da 0 a 120, senza decimali.")
         return super.play(round, player, value)
     }
 }

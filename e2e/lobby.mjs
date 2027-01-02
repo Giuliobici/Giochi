@@ -91,7 +91,8 @@ try {
   await request(room + '/join', { body: { name: {}, alcohol: false }, status: 400 })
   await request(room + '/join', { ...guests[0], body: { name: 'Ospite 0', alcohol: false } })
   await cmd(guests[0], 'start', {}, 403)
-  await cmd(host, 'start', {}, 409)
+  const blocked = await cmd(host, 'start', {}, 409)
+  assert.match(blocked.error, /Manca la conferma di .*Ospite/)
   await cmd(host, 'transfer', { playerId: guests[0].id })
   await observe(guests[0], s => own(s).host)
   await cmd(guests[0], 'transfer', { playerId: host.id })
@@ -177,6 +178,10 @@ try {
       state = await cmd(c, 'play', { value, token: state.panel.token })
     }
     const owner = key => clients[panels.findIndex(p => key in p.options)]
+    if (mode === 'eta') {
+      const rejected = await cmd(host, 'play', { token: state.panel.token, value: '170' }, 400)
+      assert.match(rejected.error, /da 0 a 120/)
+    }
     if (mode === 'eta' || mode === 'bugiardo' || mode === 'bluff') {
       if (mode === 'bugiardo') assert.equal(new Set(panels.map(p => p.secret)).size, 2)
       for (const [i,c] of clients.entries()) {
