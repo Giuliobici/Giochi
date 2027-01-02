@@ -85,3 +85,6 @@ button.mode {
   button.guide { width: 100%; }
   button.mode { gap: var(--space-item); }
 }
+
+.page:has([data-playing]) { align-self: start; margin-block: 0; align-content: start; }
+.page:has([data-playing]) :is(.hero, .catalog) { display: none; }

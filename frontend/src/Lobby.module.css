@@ -129,3 +129,36 @@
 .secret strong { font: var(--font-heading); color: var(--color-accent); overflow-wrap: anywhere; }
 .clues { display: grid; gap: var(--space-tight); list-style: none; padding: 0; overflow-wrap: anywhere; }
 .voteOptions { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--space-tight); }
+
+.panel[data-playing] {
+  display: grid;
+  gap: var(--space-control);
+  max-width: 34rem;
+  overflow-wrap: anywhere;
+}
+.flip {
+  width: 100%;
+  border: none;
+  border-radius: var(--radius-panel);
+  background: transparent;
+  cursor: pointer;
+  perspective: 50rem;
+}
+.flip > span {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-control);
+  min-height: 14rem;
+  padding: var(--space-panel);
+  background: repeating-linear-gradient(45deg, transparent 0 12px, color-mix(in srgb, currentColor 5%, transparent) 12px 14px), var(--mode-surface);
+  border: var(--border-control);
+  border-radius: inherit;
+  color: var(--color-on-mode);
+  box-shadow: var(--shadow-button);
+  animation: reveal var(--motion-enter);
+}
+.flip[aria-expanded="true"] > span { background: var(--color-field); color: var(--color-ink); }
+.flip strong { font: var(--font-heading); }
+.flip small { display: flex; gap: var(--space-item); align-items: center; }
+@keyframes reveal { from { transform: rotateY(86deg); } to { transform: rotateY(0); } }

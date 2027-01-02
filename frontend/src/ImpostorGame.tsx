@@ -1,3 +1,4 @@
+import { SecretCard } from './SecretCard'
 import { useState, type FormEvent } from 'react'
 import { Button, Field } from './ui/Controls'
 import type { GameView, Player } from './lobbyConnection'
@@ -31,11 +32,10 @@ export function ImpostorGame({ game, players, roundNumber, busy, command }: Prop
     <section className={s.game} aria-labelledby="round-title">
       <h3 id="round-title">Impostore · Manche {roundNumber}</h3>
       {game.phase !== 'result' && (
-        <div className={s.secret}>
-          <small>Solo sul tuo telefono</small>
+        <SecretCard key={game.phase}>
           <strong>{game.role === 'impostor' ? 'Sei l’impostore!' : game.word}</strong>
-          <p>{game.role === 'impostor' ? 'Ascolta gli indizi e cerca di confonderti nel gruppo.' : 'Non mostrare la parola agli altri.'}</p>
-        </div>
+          <span>{game.role === 'impostor' ? 'Ascolta gli indizi e cerca di confonderti nel gruppo.' : 'Non mostrare la parola agli altri.'}</span>
+        </SecretCard>
       )}
       {game.phase === 'clues' && <p role="status">Giro {game.turn}/2 · {ownTurn ? 'Tocca a te!' : 'Tocca a ' + playerName(game.turnPlayerId)}</p>}
       {game.clues.length > 0 && (
