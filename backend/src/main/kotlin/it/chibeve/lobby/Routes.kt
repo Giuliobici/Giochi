@@ -32,6 +32,12 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
+import io.ktor.server.websocket.webSocket
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.Frame
+import io.ktor.websocket.close
+import io.ktor.websocket.send
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -78,6 +84,36 @@ internal fun Application.lobbyRoutes(service: LobbyService, origin: String) {
                 call.response.header("Cache-Control", "no-store")
                 call.respondText(result.body, ContentType.Application.Json, HttpStatusCode.fromValue(result.status))
             }
+            webSocket("/{code}/events") {
+                if (call.request.headers["Origin"] != origin) {
+                    close(CloseReason(1008, "Origin not allowed"))
+                    return@webSocket
+                }
+                val code = call.parameters["code"].orEmpty()
+                val account = call.request.cookies[ACCOUNT_COOKIE].orEmpty()
+                val guest = call.request.cookies[GUEST_COOKIE].orEmpty()
+                var lastVersion = -1L
+                try {
+                    while (true) {
+                        val result = service.read(code, account, guest)
+                        if (result.status != 200) {
+                            close(CloseReason(1008, "Lobby access expired"))
+                            break
+                        }
+                        val data = Json.parseToJsonElement(result.body).jsonObject
+                        val version = data["lobby"]?.jsonObject?.get("version")?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
+                        if (version != lastVersion) {
+                            send(Frame.Text("""{"protocolVersion":1,"type":"snapshot","version":$version,"data":${result.body}}"""))
+                            lastVersion = version
+                        } else {
+                            send(Frame.Text("""{"protocolVersion":1,"type":"heartbeat","version":$version}"""))
+                        }
+                        delay(2000)
+                    }
+                } catch (_: Exception) {
+                    // Client disconnects are expected; its next connection receives a fresh snapshot.
+                }
+            }
             post("/{code}/{action}") {
                 if (call.request.headers["Origin"] != origin) {
                     call.respondText("""{"error":"Origine non autorizzata."}""", ContentType.Application.Json, HttpStatusCode.Forbidden)
@@ -95,6 +131,7 @@ internal fun Application.lobbyRoutes(service: LobbyService, origin: String) {
                     call.request.cookies[GUEST_COOKIE].orEmpty(),
                     call.request.headers["X-CSRF-Token"].orEmpty(),
                     data,
+                    call.request.headers["Idempotency-Key"].orEmpty().ifBlank { java.util.UUID.randomUUID().toString() },
                 )
                 call.response.header("Cache-Control", "no-store")
                 call.respondText(result.body, ContentType.Application.Json, HttpStatusCode.fromValue(result.status))
