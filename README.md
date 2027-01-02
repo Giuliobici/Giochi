@@ -19,6 +19,18 @@ Apri [Chi beve?](http://localhost:8080/) e verifica lo [stato del servizio](http
 
 Per arrestare lo stack usa `docker compose down`. Il volume locale conserva i dati. Le migrazioni numerate sono in `backend/src/main/resources/db/migration/` e Flyway le applica all’avvio. Il servizio legge `PORT` e risponde con HTTP 503 se non riesce a raggiungere il database dopo l’avvio.
 
+### Configurazione PostgreSQL
+
+Il backend supporta l'unica variabile `DATABASE_URL` (formati `postgresql://` e `postgres://`):
+
+```sh
+DATABASE_URL='postgresql://utente:password@host:5432/nome_db?sslmode=require'
+```
+
+La porta predefinita è 5432. I caratteri riservati in username e password vanno codificati in percent-encoding, ad esempio `%40` per `@`. I parametri JDBC nella query, come `sslmode`, vengono mantenuti. Se l'URL è valorizzato ha precedenza su tutti i valori `DB_*`; un URL non valido blocca l'avvio senza ripiegare su altre credenziali. Non salvare mai un URL reale nel repository.
+
+In Compose, se `DATABASE_URL` è assente o vuoto, resta valida la configurazione locale `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` e `DB_PASSWORD`. Le credenziali del container PostgreSQL locale continuano a essere lette da `DB_NAME`, `DB_USER` e `DB_PASSWORD`.
+
 ## Provare un account
 
 1. Apri **Account → Crea account**. Inserisci un indirizzo di prova come `giocatore@example.invalid` e una password di almeno 15 caratteri.
@@ -101,7 +113,7 @@ Il primo traguardo giocabile sarà una partita a **Impostore su cinque telefoni*
 
 ## Render
 
-Il file `render.yaml` descrive un ambiente di prova a Francoforte, con un web service Docker e un database PostgreSQL 17 raggiungibile sulla rete interna. Il servizio legge `PORT` e `RENDER_EXTERNAL_URL` da Render. Il disco del container non conserva dati applicativi. I cinque valori `DB_*` sono collegati al database. Il Blueprint non contiene chiavi e non viene applicato dalla CI.
+Il file `render.yaml` descrive un ambiente di prova a Francoforte, con un web service Docker e un database PostgreSQL 17 raggiungibile sulla rete interna. Il servizio legge `PORT` e `RENDER_EXTERNAL_URL` da Render. Il disco del container non conserva dati applicativi. La variabile `DATABASE_URL` è collegata alla proprietà `connectionString` del database, usando l’URL interno di Render. Il Blueprint non contiene chiavi e non viene applicato dalla CI.
 
 ### Scelta del piano
 

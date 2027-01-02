@@ -1,10 +1,13 @@
 package it.chibeve
 
+import java.net.URI
+import java.net.URISyntaxException
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
+
 internal class Config(
     val port: Int,
-    val host: String,
-    val databasePort: Int,
-    val database: String,
+    val jdbcUrl: String,
     val user: String,
     val password: String,
 ) {
@@ -20,14 +23,60 @@ internal class Config(
                 return requireNotNull(value.toIntOrNull()?.takeIf { it in 1..65535 }) { "Invalid $key" }
             }
 
-            return Config(
-                port = port("PORT", 8080),
-                host = required("DB_HOST"),
-                databasePort = port("DB_PORT", 5432),
-                database = required("DB_NAME"),
-                user = required("DB_USER"),
-                password = required("DB_PASSWORD"),
-            )
+            val appPort = port("PORT", 8080)
+            env["DATABASE_URL"]?.takeIf { it.isNotBlank() }?.let { return fromDatabaseUrl(appPort, it) }
+
+            val uri =
+                try {
+                    URI("postgresql", null, required("DB_HOST"), port("DB_PORT", 5432), "/${required("DB_NAME")}", null, null)
+                } catch (_: URISyntaxException) {
+                    throw IllegalArgumentException("Invalid DB_HOST or DB_NAME")
+                }
+            return Config(appPort, "jdbc:$uri", required("DB_USER"), required("DB_PASSWORD"))
+        }
+
+        private fun fromDatabaseUrl(
+            appPort: Int,
+            value: String,
+        ): Config {
+            fun invalid(): Nothing = throw IllegalArgumentException("Invalid DATABASE_URL")
+
+            val uri =
+                try {
+                    URI(value)
+                } catch (_: URISyntaxException) {
+                    // URI exceptions include their input, which contains database credentials.
+                    invalid()
+                }
+            if (uri.scheme !in setOf("postgres", "postgresql") ||
+                uri.host == null ||
+                uri.port != -1 && uri.port !in 1..65535 ||
+                uri.rawPath.isNullOrEmpty() ||
+                uri.rawPath == "/" ||
+                uri.rawFragment != null
+            ) {
+                invalid()
+            }
+
+            val credentials = uri.rawUserInfo?.split(":", limit = 2) ?: invalid()
+            if (credentials.size != 2 || credentials.any { it.isBlank() }) invalid()
+
+            // URLDecoder treats '+' as a space in forms, but not in URI user information.
+            fun decode(part: String) = URLDecoder.decode(part.replace("+", "%2B"), StandardCharsets.UTF_8)
+
+            val user = decode(credentials[0])
+            val password = decode(credentials[1])
+            if (user.isBlank() || password.isBlank()) invalid()
+
+            // Credentials belong in userinfo only; reject ambiguous JDBC credential overrides.
+            if (uri.rawQuery?.split("&")?.any { decode(it.substringBefore("=")).lowercase() in setOf("user", "password") } == true) {
+                invalid()
+            }
+
+            // Keep URI escaping and connection options (e.g. sslmode), but keep login credentials out of the JDBC URL.
+            val address = uri.rawAuthority.substringAfterLast('@')
+            val jdbcUrl = "jdbc:postgresql://$address${uri.rawPath}" + (uri.rawQuery?.let { "?$it" } ?: "")
+            return Config(appPort, jdbcUrl, user, password)
         }
     }
 }

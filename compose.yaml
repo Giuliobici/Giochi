@@ -21,6 +21,7 @@ services:
   app:
     build: .
     environment:
+      DATABASE_URL: ${DATABASE_URL:-}
       DB_HOST: db
       DB_PORT: "5432"
       DB_NAME: ${DB_NAME:-chibeve}

@@ -12,9 +12,7 @@ import javax.sql.DataSource
 internal fun openDatabase(config: Config): HikariDataSource {
     val postgres =
         PGSimpleDataSource().apply {
-            serverNames = arrayOf(config.host)
-            portNumbers = intArrayOf(config.databasePort)
-            databaseName = config.database
+            setURL(config.jdbcUrl)
             user = config.user
             password = config.password
             connectTimeout = 5

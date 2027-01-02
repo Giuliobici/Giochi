@@ -66,6 +66,7 @@ jobs:
           password=$(openssl rand -hex 32)
           echo "::add-mask::$password"
           echo "DB_PASSWORD=$password" >> "$GITHUB_ENV"
+          echo "DATABASE_URL=postgresql://chibeve:$password@db:5432/chibeve?sslmode=disable" >> "$GITHUB_ENV"
       - name: Build e avvio
         run: docker compose up -d --build
       - name: Verifica utente, database e frontend sullo stesso dominio

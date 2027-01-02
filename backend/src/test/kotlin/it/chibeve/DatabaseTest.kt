@@ -37,11 +37,18 @@ class DatabaseTest {
         if (port == null) {
             PostgreSQLContainer("postgres:17-alpine").use { pg ->
                 pg.start()
-                block(Config(8080, pg.host, pg.firstMappedPort, pg.databaseName, pg.username, pg.password))
+                block(
+                    Config.read(
+                        mapOf(
+                            "DATABASE_URL" to
+                                "postgresql://${pg.username}:${pg.password}@${pg.host}:${pg.firstMappedPort}/${pg.databaseName}?sslmode=disable",
+                        ),
+                    ),
+                )
             }
         } else {
             // Local fallback for a disposable database when Docker is unavailable.
-            block(Config(8080, "127.0.0.1", port.toInt(), "postgres", "demo", "test-only"))
+            block(Config.read(mapOf("DATABASE_URL" to "postgresql://demo:test-only@127.0.0.1:$port/postgres")))
         }
     }
 
