@@ -46,5 +46,11 @@
     "title": "Guess the Age",
     "subtitle": "Quanti anni ha questa celebrità?",
     "rules": "Inserite gli anni compiuti oggi. Alla rivelazione controllate il compleanno e confrontate le vostre stime. Chi è più lontano prende un punto, anche a pari merito."
+  },
+  {
+    "id": "copione",
+    "title": "Fuori copione",
+    "subtitle": "Una domanda al volo o una penitenza a sorpresa",
+    "rules": "Il giocatore indicato può rispondere ad alta voce o scoprire una penitenza. Se passa prende un punto. Saltare la manche è sempre gratuito."
   }
 ]

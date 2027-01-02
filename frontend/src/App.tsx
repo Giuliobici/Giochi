@@ -11,6 +11,7 @@ import modes from './content/modalita.json'
 import styles from './App.module.css'
 
 const icons = {
+  copione: Shuffle,
   eta: Cake,
   classico: GalleryVerticalEnd,
   stima: Ruler,
