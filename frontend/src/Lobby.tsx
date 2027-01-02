@@ -10,6 +10,7 @@ type Player = {
   alcohol: boolean
   host: boolean
   self: boolean
+  online?: boolean
   csrfToken?: string
 }
 
@@ -62,26 +63,71 @@ export function Lobby() {
   const allReady = Boolean(snapshot && snapshot.players.length >= 3 && snapshot.players.every(player => player.ready))
 
   useEffect(() => {
-    if (!snapshot) return
+    const lobbyCode = snapshot?.lobby.code
+    if (!lobbyCode) return
     let active = true
+    let fallbackTimer: number | undefined
+    let reconnectTimer: number | undefined
+    let socket: WebSocket | undefined
+    let retry = 0
+
     const refresh = async () => {
       try {
-        const response = await fetch('/api/v1/lobbies/' + encodeURIComponent(snapshot.lobby.code), {
-          cache: 'no-store',
-        })
+        const response = await fetch('/api/v1/lobbies/' + encodeURIComponent(lobbyCode), { cache: 'no-store' })
         if (!response.ok) throw new Error(messageFor(response.status))
         const next = await response.json() as LobbySnapshot
-        if (active && next.lobby.version >= snapshot.lobby.version) setSnapshot(next)
+        if (active) setSnapshot(current => !current || next.lobby.version >= current.lobby.version ? next : current)
       } catch {
-        // A temporary network loss must not erase the last known lobby state.
+        // Keep the last snapshot during a transient outage.
       }
     }
-    const timer = window.setInterval(() => void refresh(), 1800)
+
+    const connect = () => {
+      if (!active) return
+      const scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+      socket = new WebSocket(scheme + '//' + window.location.host + '/api/v1/lobbies/' + encodeURIComponent(lobbyCode) + '/events')
+      socket.onopen = () => {
+        retry = 0
+        if (fallbackTimer !== undefined) window.clearInterval(fallbackTimer)
+        fallbackTimer = undefined
+      }
+      socket.onmessage = event => {
+        try {
+          const message = JSON.parse(String(event.data)) as {
+            protocolVersion?: number
+            type?: string
+            data?: LobbySnapshot
+          }
+          if (message.protocolVersion !== 1) {
+            socket?.close(1002, 'Unsupported protocol')
+            return
+          }
+          if (message.type === 'snapshot' && message.data) {
+            setSnapshot(current => !current || message.data!.lobby.version >= current.lobby.version ? message.data! : current)
+          }
+        } catch {
+          socket?.close(1002, 'Invalid message')
+        }
+      }
+      socket.onclose = () => {
+        if (!active) return
+        if (fallbackTimer === undefined) fallbackTimer = window.setInterval(() => void refresh(), 2500)
+        const wait = Math.min(1000 * 2 ** retry, 15000)
+        retry += 1
+        reconnectTimer = window.setTimeout(connect, wait)
+      }
+      socket.onerror = () => socket?.close()
+    }
+
+    void refresh()
+    connect()
     return () => {
       active = false
-      window.clearInterval(timer)
+      socket?.close()
+      if (fallbackTimer !== undefined) window.clearInterval(fallbackTimer)
+      if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer)
     }
-  }, [snapshot?.lobby.code, snapshot?.lobby.version])
+  }, [snapshot?.lobby.code])
 
   async function createLobby() {
     setBusy(true)
@@ -141,6 +187,7 @@ export function Lobby() {
           headers: {
             'Content-Type': 'application/json',
             'X-CSRF-Token': self.csrfToken,
+            'Idempotency-Key': crypto.randomUUID(),
           },
           body: JSON.stringify(fields),
         },
@@ -260,7 +307,7 @@ export function Lobby() {
                   {player.self && <small>TU</small>}
                 </span>
                 <span className={player.ready ? styles.ready : styles.waiting}>
-                  {player.ready ? 'Pronto' : 'In attesa'}
+                  {player.online === false ? 'Offline' : player.ready ? 'Pronto' : 'In attesa'}
                 </span>
               </li>
             ))}
