@@ -1,4 +1,7 @@
 package it.chibeve.auth
+
+import it.chibeve.auth.domain.PasswordPolicy
+import it.chibeve.auth.domain.Username
 import it.chibeve.persistence.execute
 import it.chibeve.persistence.one
 import it.chibeve.persistence.transaction
@@ -17,19 +20,22 @@ private fun token() = base64.encodeToString(ByteArray(32).also(random::nextBytes
 
 private fun digest(value: String) = base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(value.toByteArray()))
 
-private val emailPattern = Regex("""[a-z0-9._%+-]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+""")
-
 internal class Reply(
     val status: Int = 200,
     val body: Map<String, String> = emptyMap(),
     val cookie: String? = null,
-    val message: Mail? = null,
 )
 
 private class Identity(
     val account: UUID?,
     val csrf: String,
-    val email: String?,
+    val username: String?,
+)
+
+private class AccountCredentials(
+    val id: UUID,
+    val username: String,
+    val passwordHash: String,
 )
 
 internal class Auth(
@@ -38,17 +44,23 @@ internal class Auth(
     private val encoder = Argon2PasswordEncoder(16, 32, 1, 19456, 2)
     private val dummyHash = encoder.encode(token())
 
-    private fun Connection.identity(key: String) =
-        one(
-            """SELECT s.account_id, s.csrf, a.email FROM sessions s
+    private fun Connection.identity(
+        key: String,
+        lock: Boolean = false,
+    ) = one(
+        """SELECT s.account_id, s.csrf, a.username FROM sessions s
                 LEFT JOIN accounts a ON a.id=s.account_id
-                WHERE s.token_hash=? AND s.expires_at>now() FOR UPDATE OF s""",
-            key,
-        ) { Identity(it.getObject(1, UUID::class.java), it.getString(2), it.getString(3)) }
+                WHERE s.token_hash=? AND s.expires_at>now()""" +
+            if (lock) " FOR UPDATE OF s" else "",
+        key,
+    ) { Identity(it.getObject(1, UUID::class.java), it.getString(2), it.getString(3)) }
+
+    private fun Identity.valid(csrfToken: String) = MessageDigest.isEqual(csrf.toByteArray(), csrfToken.toByteArray())
 
     private fun Connection.createSession(
         account: UUID?,
-        email: String?,
+        username: String?,
+        status: Int = 200,
     ): Reply {
         val secret = token()
         val csrf = token()
@@ -58,7 +70,7 @@ internal class Auth(
             csrf,
             account,
         )
-        return Reply(body = mapOf("csrf" to csrf, "email" to email.orEmpty()), cookie = secret)
+        return Reply(status, mapOf("csrf" to csrf, "username" to username.orEmpty()), cookie = secret)
     }
 
     private fun Connection.allowed(
@@ -81,7 +93,7 @@ internal class Auth(
         db.transaction {
             val current = identity(digest(raw))
             when {
-                current != null -> Reply(body = mapOf("csrf" to current.csrf, "email" to current.email.orEmpty()))
+                current != null -> Reply(body = mapOf("csrf" to current.csrf, "username" to current.username.orEmpty()))
                 !allowed("session:$ip", 120) -> Reply(429)
                 else -> createSession(null, null)
             }
@@ -89,7 +101,6 @@ internal class Auth(
 
     fun cleanup() {
         db.transaction {
-            execute("DELETE FROM email_tokens WHERE expires_at <= now()")
             execute("DELETE FROM sessions WHERE expires_at <= now()")
             execute("DELETE FROM auth_limits WHERE expires_at <= now()")
         }
@@ -104,129 +115,89 @@ internal class Auth(
     ): Reply =
         db.transaction {
             val key = digest(raw)
-            val actor = identity(key) ?: return@transaction Reply(403)
-            if (!MessageDigest.isEqual(actor.csrf.toByteArray(), csrf.toByteArray())) return@transaction Reply(403)
-            val email = fields["email"].orEmpty().trim().lowercase()
-            val password = fields["password"].orEmpty()
-            val code = fields["token"].orEmpty()
+            val actor = identity(key)?.takeIf { it.valid(csrf) } ?: return@transaction Reply(403)
             if (action == "logout") {
+                if (identity(key, lock = true)?.valid(csrf) != true) return@transaction Reply(403)
                 execute("DELETE FROM sessions WHERE token_hash=?", key)
                 return@transaction Reply(cookie = "")
             }
             if (!allowed("auth:$ip", 60)) return@transaction Reply(429)
-            if (action in setOf("login", "register", "resend", "forgot")) {
-                if (email.length > 254 || !emailPattern.matches(email)) return@transaction Reply(400)
-                val group = if (action == "resend") "register" else action
-                if (!allowed("$group:$email", if (group == "login") 8 else 4)) return@transaction Reply(429)
-            }
-            if (action in setOf("register", "resend", "reset") && password.codePointCount(0, password.length) !in 15..128) {
-                return@transaction Reply(400)
-            }
+            val password = fields["password"].orEmpty()
             when (action) {
-                "register", "resend" -> register(email, password)
-                "verify" -> verify(code)
-                "login" -> login(email, password, key)
-                "forgot" -> forgot(email)
-                "reset" -> reset(code, password)
-                "delete" -> remove(actor.account, password)
+                "register", "login" -> {
+                    if (actor.account != null) return@transaction Reply(409)
+                    val registering = action == "register"
+                    val rawUsername = fields["username"].orEmpty()
+                    val username =
+                        (if (registering) Username.register(rawUsername) else Username.login(rawUsername))
+                            ?: return@transaction Reply(400)
+                    val validPassword = if (registering) PasswordPolicy.validNew(password) else PasswordPolicy.validAttempt(password)
+                    if (!validPassword) return@transaction Reply(400)
+                    if (!allowed("$action:${username.value}", if (action == "login") 8 else 4)) return@transaction Reply(429)
+                    val current = identity(key, lock = true)?.takeIf { it.valid(csrf) } ?: return@transaction Reply(403)
+                    if (current.account != null) return@transaction Reply(409)
+                    if (registering) register(username, password, key) else login(username, password, key)
+                }
+                "change-password", "delete" -> {
+                    val accountId = actor.account ?: return@transaction Reply(401)
+                    if (!PasswordPolicy.validAttempt(password)) return@transaction Reply(400)
+                    val newPassword = fields["newPassword"].orEmpty()
+                    if (action == "change-password" && !PasswordPolicy.validNew(newPassword)) return@transaction Reply(400)
+                    if (!allowed("$action:$accountId", 5)) return@transaction Reply(429)
+                    // Account-first lock order: simultaneous password changes cannot hold each
+                    // other's sessions while trying to revoke them. NO KEY UPDATE permits FK reads.
+                    val account =
+                        one(
+                            "SELECT id, username, password_hash FROM accounts WHERE id=? FOR NO KEY UPDATE",
+                            accountId,
+                        ) { AccountCredentials(it.getObject(1, UUID::class.java), it.getString(2), it.getString(3)) }
+                            ?: return@transaction Reply(401)
+                    if (identity(key, lock = true)?.let { it.valid(csrf) && it.account == account.id } != true) {
+                        return@transaction Reply(403)
+                    }
+                    if (!encoder.matches(password, account.passwordHash)) return@transaction Reply(401)
+                    if (action == "delete") {
+                        execute("DELETE FROM sessions WHERE account_id=?", account.id)
+                        execute("DELETE FROM accounts WHERE id=?", account.id)
+                        Reply(cookie = "")
+                    } else {
+                        execute("UPDATE accounts SET password_hash=? WHERE id=?", encoder.encode(newPassword), account.id)
+                        execute("DELETE FROM sessions WHERE account_id=?", account.id)
+                        createSession(account.id, account.username)
+                    }
+                }
                 else -> Reply(404)
             }
         }
 
     private fun Connection.register(
-        email: String,
-        password: String,
-    ): Reply {
-        val pendingHash = encoder.encode(password)
-        val code = token()
-        val created =
-            execute(
-                """INSERT INTO email_tokens (token_hash, purpose, email, pending_hash, expires_at)
-                SELECT ?, 'verify', ?, ?, now() + interval '1 hour'
-                WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE email=?)""",
-                digest(code),
-                email,
-                pendingHash,
-                email,
-            )
-        return Reply(202, message = if (created == 1) Mail(email, "verify", code) else null)
-    }
-
-    private fun Connection.verify(code: String): Reply {
-        val pending =
-            one(
-                """DELETE FROM email_tokens WHERE token_hash=? AND purpose='verify' AND expires_at>now()
-                RETURNING email, pending_hash""",
-                digest(code),
-            ) { it.getString(1) to it.getString(2) } ?: return Reply(400)
-        val created =
-            execute(
-                "INSERT INTO accounts (email, password_hash, verified_at) VALUES (?, ?, now()) ON CONFLICT DO NOTHING",
-                pending.first,
-                pending.second,
-            )
-        execute("DELETE FROM email_tokens WHERE email=? AND purpose='verify'", pending.first)
-        return Reply(if (created == 1) 200 else 400)
-    }
-
-    private fun Connection.login(
-        email: String,
+        username: Username,
         password: String,
         key: String,
     ): Reply {
-        val row =
-            one(
-                "SELECT id, password_hash FROM accounts WHERE email=? AND verified_at IS NOT NULL FOR UPDATE",
-                email,
-            ) { it.getObject(1, UUID::class.java) to it.getString(2) }
-        val matches = encoder.matches(password, row?.second ?: dummyHash)
-        if (!matches || row == null) return Reply(401)
-        execute("DELETE FROM sessions WHERE token_hash=?", key)
-        return createSession(row.first, email)
-    }
-
-    private fun Connection.forgot(email: String): Reply {
-        val code = token()
-        val issued =
-            execute(
-                """INSERT INTO email_tokens (token_hash, purpose, email, account_id, expires_at)
-                SELECT ?, 'reset', email, id, now() + interval '20 minutes'
-                FROM accounts WHERE email=? AND verified_at IS NOT NULL""",
-                digest(code),
-                email,
-            )
-        return Reply(202, message = if (issued == 1) Mail(email, "reset", code) else null)
-    }
-
-    private fun Connection.reset(
-        code: String,
-        password: String,
-    ): Reply {
         val id =
             one(
-                """DELETE FROM email_tokens WHERE token_hash=? AND purpose='reset' AND expires_at>now()
-                RETURNING account_id""",
-                digest(code),
-            ) { it.getObject(1, UUID::class.java) } ?: return Reply(400)
-        execute("UPDATE accounts SET password_hash=? WHERE id=?", encoder.encode(password), id)
-        execute("DELETE FROM email_tokens WHERE account_id=?", id)
-        execute("DELETE FROM sessions WHERE account_id=?", id)
-        return Reply()
+                "INSERT INTO accounts(username, password_hash) VALUES (?, ?) ON CONFLICT(username) DO NOTHING RETURNING id",
+                username.value,
+                encoder.encode(password),
+            ) { it.getObject(1, UUID::class.java) } ?: return Reply(409)
+        execute("DELETE FROM sessions WHERE token_hash=?", key)
+        return createSession(id, username.value, 201)
     }
 
-    private fun Connection.remove(
-        id: UUID?,
+    private fun Connection.login(
+        username: Username,
         password: String,
+        key: String,
     ): Reply {
-        if (id == null) return Reply(401)
-        if (!allowed("delete:$id", 5)) return Reply(429)
-        val row =
-            one("SELECT password_hash, email FROM accounts WHERE id=? FOR UPDATE", id) {
-                it.getString(1) to it.getString(2)
-            } ?: return Reply(401)
-        if (!encoder.matches(password, row.first)) return Reply(401)
-        execute("DELETE FROM email_tokens WHERE email=?", row.second)
-        execute("DELETE FROM accounts WHERE id=?", id)
-        return Reply(cookie = "")
+        val account =
+            one(
+                "SELECT id, username, password_hash FROM accounts WHERE username=? FOR NO KEY UPDATE",
+                username.value,
+            ) { AccountCredentials(it.getObject(1, UUID::class.java), it.getString(2), it.getString(3)) }
+        val matches = encoder.matches(password, account?.passwordHash ?: dummyHash)
+        if (!matches || account == null) return Reply(401)
+        execute("DELETE FROM sessions WHERE token_hash=?", key)
+        return createSession(account.id, account.username)
     }
 }

@@ -80,10 +80,9 @@ jobs:
           uid=$(docker compose exec -T app id -u)
           test "$uid" -gt 0
           curl -fsS "http://127.0.0.1:$PORT/" | grep -q '<title>Chi beve?</title>'
-          curl -fsS http://127.0.0.1:8025/readyz
           docker compose restart app
           wait_for_app
-      - name: Verifica account e link email tramite Mailpit
+      - name: Verifica registrazione, login e password senza email
         run: node e2e/account.mjs
       - name: Verifica multiplayer con cinque client WebSocket e riavvio
         run: RESTART_APP=1 node e2e/lobby.mjs

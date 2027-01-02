@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { UserRound, X } from 'lucide-react'
 import { Button, Field } from '../ui/Controls'
 import s from './Account.module.css'
@@ -6,25 +6,19 @@ import s from './Account.module.css'
 const titles = {
   login: 'Accedi',
   register: 'Crea account',
-  verify: 'Conferma email',
-  forgot: 'Recupera password',
-  reset: 'Nuova password',
   profile: 'Il tuo account',
+  'change-password': 'Cambia password',
   delete: 'Elimina account',
 }
 type Step = keyof typeof titles
-type Session = { email: string; csrf: string }
+type Session = { username: string; csrf: string }
 
-function readLink() {
-  const match = /^#(verify|reset)=([\w-]{43})$/.exec(window.location.hash)
-  return match && { action: match[1] as 'verify' | 'reset', token: match[2] }
-}
-
-function errorMessage(status: number) {
+function errorMessage(status: number, step: Step) {
   switch (status) {
-    case 400: return 'Dati non validi o link scaduto. Controlla i dati o richiedi un nuovo link.'
-    case 401: return 'Accesso non riuscito. Controlla le credenziali e la conferma via email.'
+    case 400: return 'Dati non validi. Controlla nome utente e password.'
+    case 401: return 'Credenziali non valide. Controlla la password.'
     case 403: return 'Sessione scaduta. Chiudi e riapri la finestra.'
+    case 409: return step === 'register' ? 'Nome utente già in uso. Scegline un altro.' : 'Sessione già attiva. Riapri la finestra.'
     case 429: return 'Troppi tentativi. Riprova tra 15 minuti.'
     default: return 'Servizio non disponibile. Riprova tra poco.'
   }
@@ -32,8 +26,7 @@ function errorMessage(status: number) {
 
 export function Account() {
   const modal = useRef<HTMLDialogElement>(null)
-  const [link, setLink] = useState(readLink)
-  const [step, setStep] = useState<Step>(link?.action ?? 'login')
+  const [step, setStep] = useState<Step>('login')
   const [session, setSession] = useState<Session>()
   const [loading, setLoading] = useState(false)
   const [notice, setNotice] = useState('')
@@ -46,47 +39,33 @@ export function Account() {
     setError('')
   }
 
-  async function open(initial?: ReturnType<typeof readLink>) {
+  async function open() {
     if (pending.current) return
     pending.current = true
     setLoading(true)
     setSession(undefined)
-    switchTo(initial?.action ?? 'login')
+    switchTo('login')
     if (!modal.current?.open) modal.current?.showModal()
     try {
       const result = await fetch('/api/v1/session', { cache: 'no-store' })
-      if (!result.ok) return setError(errorMessage(result.status))
+      if (!result.ok) return setError(errorMessage(result.status, 'login'))
       const current: Session = await result.json()
       if (!modal.current?.open) return
       setSession(current)
-      if (!initial && current.email) setStep('profile')
+      if (current.username) setStep('profile')
     } catch {
-      setError(errorMessage(0))
+      setError(errorMessage(0, 'login'))
     } finally {
       pending.current = false
       setLoading(false)
     }
   }
 
-  useEffect(() => {
-    const followLink = () => setLink(readLink())
-    window.addEventListener('hashchange', followLink)
-    return () => window.removeEventListener('hashchange', followLink)
-  }, [])
-
-  useEffect(() => {
-    if (link) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search)
-      void open(link)
-    }
-  }, [link])
-
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!session || pending.current) return
     const action = step === 'profile' ? 'logout' : step
     const fields = Object.fromEntries(new FormData(event.currentTarget))
-    if (link && action === link.action) fields.token = link.token
     setLoading(true)
     pending.current = true
     setError('')
@@ -98,37 +77,34 @@ export function Account() {
         body: JSON.stringify(fields),
       })
       if (!modal.current?.open) return
-      if (!result.ok) return setError(errorMessage(result.status))
-      setLink(null)
-      if (action === 'login') {
-        setSession(await result.json())
-        switchTo('profile', 'Accesso effettuato.')
-      } else if (action === 'logout' || action === 'delete' || action === 'reset') {
-        setSession(undefined)
-        setNotice({ logout: 'Sei uscito.', delete: 'Account eliminato.', reset: 'Password aggiornata. Accedi con la nuova password.' }[action])
-      } else {
-        switchTo('login', {
-          register: 'Se la registrazione è disponibile, riceverai un link per confermare la tua email. Per richiedere un altro link, ripeti la registrazione.',
-          forgot: 'Se l’indirizzo è registrato, riceverai un link per scegliere una nuova password.',
-          verify: 'Email confermata. Ora puoi accedere.',
+      if (!result.ok) return setError(errorMessage(result.status, step))
+      if (action === 'login' || action === 'register' || action === 'change-password') {
+        setSession(await result.json() as Session)
+        switchTo('profile', {
+          login: 'Accesso effettuato.',
+          register: 'Account creato. Sei già dentro!',
+          'change-password': 'Password aggiornata.',
         }[action])
+      } else {
+        setSession(undefined)
+        setNotice(action === 'logout' ? 'Sei uscito.' : 'Account eliminato.')
       }
     } catch {
-      setError(errorMessage(0))
+      setError(errorMessage(0, step))
     } finally {
       pending.current = false
       setLoading(false)
     }
   }
 
-  const newPassword = step === 'register' || step === 'reset'
+  const registration = step === 'register'
   return (
     <>
       <Button variant="subtle" onClick={() => void open()} disabled={loading}>
         <UserRound aria-hidden size={19} /> Account
       </Button>
       <dialog ref={modal} className={s.sheet} aria-labelledby="account-heading"
-        onClose={() => { setSession(undefined); setLink(null) }}>
+        onClose={() => setSession(undefined)}>
         <button className={s.close} aria-label="Chiudi account" onClick={() => modal.current?.close()}><X aria-hidden /></button>
         <h2 id="account-heading">{session ? titles[step] : 'Account'}</h2>
         {notice && <p role="status">{notice}</p>}
@@ -137,31 +113,35 @@ export function Account() {
         {session && (
           <form key={step} onSubmit={submit}>
             {step === 'login' && <p>Per creare una lobby serve un account. Gli ospiti entrano con il nome.</p>}
-            {step === 'profile' && <p>{session.email}</p>}
-            {step === 'verify' && <p>Conferma il tuo indirizzo per completare la registrazione.</p>}
+            {registration && <p>Scegli un nome utente e una password. Non serve un indirizzo email.</p>}
+            {step === 'profile' && <p>{session.username}</p>}
             {step === 'delete' && <p>Per eliminare definitivamente l’account e disconnettere tutti i dispositivi, conferma la password.</p>}
-            {['login', 'register', 'forgot'].includes(step) &&
-              <Field name="email" label="Email" type="email" autoComplete="email" required maxLength={254} />}
-            {['login', 'register', 'reset', 'delete'].includes(step) &&
-              <Field name="password" label={newPassword ? 'Password (almeno 15 caratteri)' : 'Password'}
-                type="password" autoComplete={newPassword ? 'new-password' : 'current-password'}
-                minLength={newPassword ? 15 : 1} maxLength={128} required />}
+            {(step === 'login' || registration) &&
+              <Field name="username" label="Nome utente" autoComplete="username" autoCapitalize="none" spellCheck={false}
+                minLength={3} maxLength={registration ? 24 : 254} required />}
+            {['login', 'register', 'change-password', 'delete'].includes(step) &&
+              <Field name="password" label={registration ? 'Password (almeno 15 caratteri)' : step === 'change-password' ? 'Password attuale' : 'Password'}
+                type="password" autoComplete={registration ? 'new-password' : 'current-password'}
+                minLength={registration ? 15 : 1} maxLength={128} required />}
+            {step === 'change-password' &&
+              <Field name="newPassword" label="Nuova password (almeno 15 caratteri)" type="password"
+                autoComplete="new-password" minLength={15} maxLength={128} required />}
             <Button type="submit" disabled={loading}>
-              {loading ? 'Attendi…' : step === 'profile' ? 'Esci' : step === 'reset' ? 'Salva password' : titles[step]}
+              {loading ? 'Attendi…' : step === 'profile' ? 'Esci' : step === 'change-password' ? 'Salva password' : titles[step]}
             </Button>
             {step === 'login' ? (
-              <>
-                <Button variant="surface" disabled={loading} onClick={() => switchTo('register')}>Crea account</Button>
-                <button type="button" disabled={loading} onClick={() => switchTo('forgot')}>Password dimenticata?</button>
-              </>
+              <Button variant="surface" disabled={loading} onClick={() => switchTo('register')}>Crea account</Button>
             ) : step === 'profile' ? (
-              <button type="button" disabled={loading} onClick={() => switchTo('delete')}>Elimina account</button>
+              <>
+                <Button variant="surface" disabled={loading} onClick={() => switchTo('change-password')}>Cambia password</Button>
+                <button type="button" disabled={loading} onClick={() => switchTo('delete')}>Elimina account</button>
+              </>
             ) : (
-              <button type="button" disabled={loading} onClick={() => switchTo(step === 'delete' ? 'profile' : 'login')}>Indietro</button>
+              <button type="button" disabled={loading} onClick={() => switchTo(registration ? 'login' : 'profile')}>Indietro</button>
             )}
           </form>
         )}
-        {!session && !loading && <Button variant="surface" onClick={() => void open(link)}>Torna all’accesso</Button>}
+        {!session && !loading && <Button variant="surface" onClick={() => void open()}>Torna all’accesso</Button>}
       </dialog>
     </>
   )

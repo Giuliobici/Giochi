@@ -16,7 +16,6 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.utils.io.readBuffer
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -29,7 +28,7 @@ import java.sql.SQLException
 
 private const val COOKIE = "__Host-chibeve"
 private val log = LoggerFactory.getLogger("accounts")
-private val operations = setOf("register", "resend", "verify", "login", "logout", "forgot", "reset")
+private val operations = setOf("register", "login", "logout", "change-password")
 
 private suspend fun ApplicationCall.reply(result: Reply) {
     response.header("Cache-Control", "no-store")
@@ -52,10 +51,8 @@ private suspend fun ApplicationCall.reply(result: Reply) {
 internal fun Application.accountRoutes(
     auth: Auth,
     origin: String,
-    delivery: Delivery,
 ) {
     val workers = Dispatchers.IO.limitedParallelism(3)
-    val mailers = Dispatchers.IO.limitedParallelism(2)
     launch(Dispatchers.IO) {
         while (isActive) {
             try {
@@ -91,17 +88,6 @@ internal fun Application.accountRoutes(
                 return call.reply(Reply(400))
             }
         val result = withContext(workers) { auth.action(action, raw, csrf, ip, fields) }
-        result.message?.let { mail ->
-            launch(mailers) {
-                try {
-                    delivery.send(mail)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    log.error("Email delivery failed. Check mail settings and request a new link.")
-                }
-            }
-        }
         call.reply(result)
     }
 

@@ -9,6 +9,7 @@ package it.chibeve
 import it.chibeve.auth.Auth
 import it.chibeve.auth.Reply
 import it.chibeve.lobby.application.LobbyService
+import it.chibeve.lobby.application.tokenHash
 import it.chibeve.lobby.body
 import it.chibeve.lobby.command
 import it.chibeve.lobby.infrastructure.PostgresLobbyUnitOfWork
@@ -17,6 +18,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -25,8 +27,10 @@ import org.junit.jupiter.api.MethodOrderer
 import org.junit.jupiter.api.Order
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestMethodOrder
+import org.springframework.security.crypto.argon2.Argon2PasswordEncoder
 import org.testcontainers.postgresql.PostgreSQLContainer
 import java.sql.SQLException
+import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
@@ -59,29 +63,7 @@ class DatabaseTest {
                 migrate(pool)
                 val auth = Auth(pool)
                 val ip = "192.0.2.45"
-                val anonymous = auth.session("", ip)
-                val fields = mapOf("email" to "capacity@example.invalid", "password" to "fifteen digits and more")
-                val registration = auth.action(
-                    "register",
-                    requireNotNull(anonymous.cookie),
-                    anonymous.body.getValue("csrf"),
-                    ip,
-                    fields,
-                )
-                auth.action(
-                    "verify",
-                    requireNotNull(anonymous.cookie),
-                    anonymous.body.getValue("csrf"),
-                    ip,
-                    mapOf("token" to requireNotNull(registration.message).token),
-                )
-                val signedIn = auth.action(
-                    "login",
-                    requireNotNull(anonymous.cookie),
-                    anonymous.body.getValue("csrf"),
-                    ip,
-                    fields,
-                )
+                val signedIn = auth.register(ip, "capacity")
                 val service = LobbyService(PostgresLobbyUnitOfWork(pool))
                 val created = service.create(requireNotNull(signedIn.cookie), signedIn.body.getValue("csrf"))
                 val code = kotlinx.serialization.json.Json.parseToJsonElement(created.body)
@@ -115,7 +97,7 @@ class DatabaseTest {
                 assertTrue(migrate(pool).migrationsExecuted >= 1)
                 assertTrue(runBlocking { databaseReady(pool) })
                 pool.connection.use { connection ->
-                    val insert = "INSERT INTO accounts (email, password_hash) VALUES ('uno@example.invalid', 'test-hash')"
+                    val insert = "INSERT INTO accounts (username, password_hash) VALUES ('uno', 'test-hash')"
                     connection.createStatement().use { statement ->
                         assertEquals(1, statement.executeUpdate(insert))
                         val error = assertThrows(SQLException::class.java) { statement.executeUpdate(insert) }
@@ -128,7 +110,7 @@ class DatabaseTest {
                 assertEquals(0, migrate(restarted).migrationsExecuted)
                 restarted.connection.use { connection ->
                     connection.createStatement().use { statement ->
-                        statement.executeQuery("SELECT count(*) FROM accounts WHERE verified_at IS NULL").use { rows ->
+                        statement.executeQuery("SELECT count(*) FROM accounts WHERE username='uno'").use { rows ->
                             assertTrue(rows.next())
                             assertEquals(1, rows.getInt(1))
                         }
@@ -145,86 +127,197 @@ class DatabaseTest {
             }
         }
 
+    private fun Auth.register(
+        ip: String,
+        username: String,
+        password: String = "fifteen digits and more",
+    ): Reply {
+        val anonymous = session("", ip)
+        return action(
+            "register",
+            requireNotNull(anonymous.cookie),
+            anonymous.body.getValue("csrf"),
+            ip,
+            mapOf("username" to username, "password" to password),
+        ).also { assertEquals(201, it.status) }
+    }
+
     @Test
-    fun verifiesOnceRotatesSessionsAndRevokesAccess() =
+    fun registersImmediatelyAndRotatesSessionsWithoutEmail() =
         withAuth { auth ->
             val ip = "192.0.2.1"
             val guest = auth.session("", ip)
-            val fields = mapOf("email" to "Tester@example.invalid", "password" to "fifteen digits and more")
+            val fields = mapOf("username" to "Tester", "password" to "fifteen digits and more")
 
             fun act(
                 session: Reply,
                 action: String,
                 data: Map<String, String> = fields,
             ) = auth.action(action, requireNotNull(session.cookie), session.body.getValue("csrf"), ip, data)
-            val registered = act(guest, "register")
-            val code = mapOf("token" to requireNotNull(registered.message).token)
+
             assertEquals(401, act(guest, "login").status)
-            assertEquals(200, act(guest, "verify", code).status)
-            assertEquals(400, act(guest, "verify", code).status)
-            val duplicate = act(guest, "register")
-            assertEquals(registered.status, duplicate.status)
-            assertEquals(registered.body, duplicate.body)
-            assertTrue(duplicate.message == null)
-            val signedIn = act(guest, "login")
-            assertEquals("tester@example.invalid", signedIn.body["email"])
-            assertEquals(403, act(guest, "logout").status)
-            assertEquals(401, act(signedIn, "delete", mapOf("password" to "wrong")).status)
-            val recovery = act(signedIn, "forgot")
-            val missing = act(signedIn, "forgot", mapOf("email" to "missing@example.invalid"))
-            assertEquals(recovery.status, missing.status)
-            assertEquals(recovery.body, missing.body)
-            val next = fields + ("password" to "a different password")
-            val reset = next + ("token" to requireNotNull(recovery.message).token)
-            assertEquals(400, act(signedIn, "verify", reset).status)
-            assertEquals(200, act(signedIn, "reset", reset).status)
-            assertEquals(403, act(signedIn, "logout").status)
+            val member = act(guest, "register")
+            assertEquals(201, member.status)
+            assertEquals("tester", member.body["username"])
+            assertTrue(member.cookie != guest.cookie)
+            assertEquals(403, act(guest, "logout", emptyMap()).status)
+            assertEquals("tester", auth.session(requireNotNull(member.cookie), ip).body["username"])
+
             val fresh = auth.session("", ip)
-            assertEquals(400, act(fresh, "reset", reset).status)
-            assertEquals(401, act(fresh, "login").status)
-            val logged = act(fresh, "login", next)
-            assertEquals(200, act(logged, "logout").status)
-            assertEquals(403, act(logged, "delete", next).status)
-            val finalSession = act(auth.session("", ip), "login", next)
-            assertEquals(200, act(finalSession, "delete", next).status)
-            assertEquals(401, act(auth.session("", ip), "login", next).status)
+            assertEquals(409, act(fresh, "register").status)
+            assertEquals(400, act(fresh, "register", fields + ("username" to "tester@example.invalid")).status)
+            val second = act(fresh, "login", fields + ("username" to "TESTER"))
+            assertEquals(200, second.status)
+            assertEquals(
+                401,
+                act(member, "change-password", mapOf("password" to "wrong", "newPassword" to "another strong password")).status,
+            )
+            val changed = act(
+                member,
+                "change-password",
+                mapOf(
+                    "password" to fields.getValue("password"),
+                    "newPassword" to "another strong password",
+                ),
+            )
+            assertEquals(200, changed.status)
+            assertTrue(changed.cookie != member.cookie)
+            assertEquals(403, act(member, "logout", emptyMap()).status)
+            assertEquals(403, act(second, "logout", emptyMap()).status)
+            val login = auth.session("", ip)
+            assertEquals(401, act(login, "login").status)
+            val logged = act(login, "login", fields + ("password" to "another strong password"))
+            assertEquals(200, logged.status)
+            assertEquals(401, act(logged, "delete", mapOf("password" to "wrong")).status)
+            assertEquals(200, act(logged, "delete", mapOf("password" to "another strong password")).status)
+            assertEquals(403, act(changed, "logout", emptyMap()).status)
+            assertEquals(401, act(auth.session("", ip), "login", fields + ("password" to "another strong password")).status)
         }
 
     @Test
-    fun requiresCsrfAndThrottlesUnknownAddresses() =
+    fun requiresCsrfAndThrottlesUnknownUsernames() =
         withAuth { auth ->
             val ip = "192.0.2.2"
             val guest = auth.session("", ip)
             val cookie = requireNotNull(guest.cookie)
-            val data = mapOf("email" to "unknown@example.invalid")
-            assertEquals(403, auth.action("forgot", cookie, "wrong", ip, data).status)
-            repeat(5) { attempt ->
-                val response = auth.action("forgot", cookie, guest.body.getValue("csrf"), ip, data)
-                assertEquals(if (attempt < 4) 202 else 429, response.status)
+            val data = mapOf("username" to "unknown", "password" to "wrong password")
+            assertEquals(403, auth.action("login", cookie, "wrong", ip, data).status)
+            repeat(9) { attempt ->
+                val response = auth.action("login", cookie, guest.body.getValue("csrf"), ip, data)
+                assertEquals(if (attempt < 8) 401 else 429, response.status)
             }
         }
 
     @Test
-    fun rejectsExpiredEmailTokens() =
+    fun concurrentRegistrationsCreateOnlyOneAccount() =
         withDatabase { config ->
             openDatabase(config).use { pool ->
                 migrate(pool)
                 val auth = Auth(pool)
-                val ip = "192.0.2.3"
-                val guest = auth.session("", ip)
-                val secret = requireNotNull(guest.cookie)
-                val csrf = guest.body.getValue("csrf")
-                val email = "expired@example.invalid"
-                val fields = mapOf("email" to email, "password" to "pending test account")
-                val mail = requireNotNull(auth.action("register", secret, csrf, ip, fields).message)
-                pool.connection.use { c ->
-                    c.prepareStatement("UPDATE email_tokens SET expires_at=now() - interval '1 minute' WHERE email=?").use {
-                        it.setString(1, email)
+                val sessions = (1..4).map { auth.session("", "192.0.2.$it") }
+                val executor = Executors.newFixedThreadPool(4)
+                try {
+                    val results = executor.invokeAll(
+                        sessions.mapIndexed { index, session ->
+                            Callable {
+                                auth.action(
+                                    "register",
+                                    requireNotNull(session.cookie),
+                                    session.body.getValue("csrf"),
+                                    "192.0.2.${index + 1}",
+                                    mapOf("username" to "same-user", "password" to "a very long password"),
+                                ).status
+                            }
+                        },
+                    ).map { it.get() }
+                    assertEquals(1, results.count { it == 201 })
+                    assertEquals(3, results.count { it == 409 })
+                    pool.connection.use { connection ->
+                        connection.createStatement().use { statement ->
+                            statement.executeQuery("SELECT count(*) FROM accounts WHERE username='same-user'").use { rows ->
+                                assertTrue(rows.next())
+                                assertEquals(1, rows.getInt(1))
+                            }
+                        }
+                    }
+                } finally {
+                    executor.shutdownNow()
+                }
+            }
+        }
+
+    @Test
+    fun migratesLegacyAccountsAndRetainsIdentity() =
+        withDatabase { config ->
+            openDatabase(config).use { pool ->
+                Flyway.configure().dataSource(pool).target("5").cleanDisabled(true).load().migrate()
+                val originalId = UUID.randomUUID()
+                val lobbyId = UUID.randomUUID()
+                val hostId = UUID.randomUUID()
+                val originalSession = "test-legacy-session"
+                val password = "legacy password unchanged"
+                val hash = Argon2PasswordEncoder(16, 32, 1, 19456, 2).encode(password)
+                pool.connection.use { connection ->
+                    connection.prepareStatement("INSERT INTO accounts(id, email, password_hash, verified_at) VALUES (?, ?, ?, now())").use {
+                        it.setObject(1, originalId)
+                        it.setString(2, "legacy@example.invalid")
+                        it.setString(3, hash)
+                        assertEquals(1, it.executeUpdate())
+                    }
+                    connection.prepareStatement("INSERT INTO sessions VALUES (?, ?, ?, now()+interval '7 days')").use {
+                        it.setString(1, tokenHash(originalSession))
+                        it.setString(2, "legacy-csrf")
+                        it.setObject(3, originalId)
+                        assertEquals(1, it.executeUpdate())
+                    }
+                    connection.prepareStatement("INSERT INTO lobbies(id, code) VALUES (?, 'ABC234')").use {
+                        it.setObject(1, lobbyId)
+                        assertEquals(1, it.executeUpdate())
+                    }
+                    connection.prepareStatement(
+                        "INSERT INTO lobby_players(id, lobby_id, account_id, display_name) VALUES (?, ?, ?, 'legacy')",
+                    ).use {
+                        it.setObject(1, hostId)
+                        it.setObject(2, lobbyId)
+                        it.setObject(3, originalId)
+                        assertEquals(1, it.executeUpdate())
+                    }
+                    connection.prepareStatement("UPDATE lobbies SET host_player_id=? WHERE id=?").use {
+                        it.setObject(1, hostId)
+                        it.setObject(2, lobbyId)
                         assertEquals(1, it.executeUpdate())
                     }
                 }
-                assertEquals(400, auth.action("verify", secret, csrf, ip, mapOf("token" to mail.token)).status)
-                auth.cleanup()
+                assertEquals(1, migrate(pool).migrationsExecuted)
+                val auth = Auth(pool)
+                val restored = auth.session(originalSession, "192.0.2.3")
+                assertEquals("legacy@example.invalid", restored.body["username"])
+                assertEquals("legacy-csrf", restored.body["csrf"])
+                val existingLobby = LobbyService(PostgresLobbyUnitOfWork(pool)).read("ABC234", originalSession, "")
+                assertEquals(200, existingLobby.status)
+                assertEquals(hostId, existingLobby.view?.actor?.playerId)
+                val anon = auth.session("", "192.0.2.3")
+                val result = auth.action(
+                    "login",
+                    requireNotNull(anon.cookie),
+                    anon.body.getValue("csrf"),
+                    "192.0.2.3",
+                    mapOf("username" to "legacy@example.invalid", "password" to password),
+                )
+                assertEquals(200, result.status)
+                assertEquals("legacy@example.invalid", result.body["username"])
+                pool.connection.use { connection ->
+                    connection.createStatement().use { statement ->
+                        statement.executeQuery("SELECT id FROM accounts WHERE username='legacy@example.invalid'").use { row ->
+                            assertTrue(row.next())
+                            assertEquals(originalId, row.getObject(1, UUID::class.java))
+                        }
+                        statement.executeQuery("SELECT to_regclass('public.email_tokens') IS NULL").use { row ->
+                            assertTrue(row.next())
+                            assertTrue(row.getBoolean(1))
+                        }
+                    }
+                }
             }
         }
 
@@ -235,29 +328,7 @@ class DatabaseTest {
                 migrate(pool)
                 val auth = Auth(pool)
                 val ip = "192.0.2.44"
-                val anonymous = auth.session("", ip)
-                val fields = mapOf("email" to "lobby@example.invalid", "password" to "fifteen digits and more")
-                val registration = auth.action(
-                    "register",
-                    requireNotNull(anonymous.cookie),
-                    anonymous.body.getValue("csrf"),
-                    ip,
-                    fields,
-                )
-                auth.action(
-                    "verify",
-                    requireNotNull(anonymous.cookie),
-                    anonymous.body.getValue("csrf"),
-                    ip,
-                    mapOf("token" to requireNotNull(registration.message).token),
-                )
-                val signedIn = auth.action(
-                    "login",
-                    requireNotNull(anonymous.cookie),
-                    anonymous.body.getValue("csrf"),
-                    ip,
-                    fields,
-                )
+                val signedIn = auth.register(ip, "lobby")
                 val accountCookie = requireNotNull(signedIn.cookie)
                 val accountCsrf = signedIn.body.getValue("csrf")
                 val service = LobbyService(PostgresLobbyUnitOfWork(pool))

@@ -75,7 +75,7 @@ internal class PostgresLobbyRepository(
         check(
             c.execute(
                 """INSERT INTO lobby_players(id, lobby_id, account_id, display_name, is_ready)
-                SELECT ?, ?, id, COALESCE(left(split_part(email, '@', 1), 20), 'Host'), true FROM accounts WHERE id=?""",
+                SELECT ?, ?, id, COALESCE(left(split_part(username, '@', 1), 20), 'Host'), true FROM accounts WHERE id=?""",
                 host,
                 id,
                 accountId,

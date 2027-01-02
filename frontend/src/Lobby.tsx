@@ -52,8 +52,8 @@ export function Lobby() {
     try {
       const sessionResponse = await fetch('/api/v1/session', { cache: 'no-store' })
       if (!sessionResponse.ok) throw new Error('Accedi dal pulsante Account prima di creare una lobby.')
-      const session = await sessionResponse.json() as { email?: string; csrf: string }
-      if (!session.email) throw new Error('Accedi dal pulsante Account prima di creare una lobby.')
+      const session = await sessionResponse.json() as { username?: string; csrf: string }
+      if (!session.username) throw new Error('Accedi dal pulsante Account prima di creare una lobby.')
       const response = await fetch('/api/v1/lobbies', {
         method: 'POST',
         headers: { 'X-CSRF-Token': session.csrf },

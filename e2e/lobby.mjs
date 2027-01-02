@@ -7,9 +7,8 @@ import { setTimeout as pause } from 'node:timers/promises'
 const port = Number(process.env.PORT ?? 8080)
 const origin = `http://localhost:${port}`
 const api = `http://127.0.0.1:${port}/api/v1`
-const mail = 'http://127.0.0.1:8025/api/v1'
 const password = randomUUID()
-const email = randomUUID() + '@example.invalid'
+const username = 'host-' + randomUUID().replaceAll('-', '').slice(0, 16)
 
 async function request(path, { cookie = '', csrf, body, status = 200, method = body === undefined ? 'GET' : 'POST', key, from = origin } = {}) {
   const response = await fetch(api + path, {
@@ -29,23 +28,8 @@ async function anonymous() {
   return { cookie: r.cookie, csrf: r.data.csrf }
 }
 const temp = await anonymous()
-await request('/auth/register', { ...temp, body: { email, password }, status: 202 })
-async function verificationToken() {
-  for (let i = 0; i < 40; i++) {
-    const { messages } = await (await fetch(mail + '/messages')).json()
-    for (const message of messages ?? []) {
-      if (!message.To.some(to => to.Address === email)) continue
-      const { Text } = await (await fetch(mail + '/message/' + message.ID)).json()
-      const prefix = origin + '/#verify='
-      const link = Text.split(/\s/).find(word => word.startsWith(prefix))
-      if (link) return link.slice(prefix.length)
-    }
-    await pause(250)
-  }
-  assert.fail('No verification email')
-}
-await request('/auth/verify', { ...temp, body: { token: await verificationToken() } })
-const logged = await request('/auth/login', { ...temp, body: { email, password } })
+const logged = await request('/auth/register', { ...temp, body: { username, password }, status: 201 })
+assert.equal(logged.data.username, username)
 const host = { cookie: logged.cookie, csrf: logged.data.csrf }
 const created = await request('/lobbies', { ...host, method: 'POST', status: 201 })
 const code = created.data.lobby.code

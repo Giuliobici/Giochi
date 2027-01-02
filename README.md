@@ -15,7 +15,7 @@ fi
 docker compose up --build
 ```
 
-Apri [Chi beve?](http://localhost:8080/) e verifica lo [stato del servizio](http://localhost:8080/health). Le email di verifica e recupero arrivano nella [casella locale Mailpit](http://localhost:8025/). Per il login usa l’indirizzo con `localhost` e la porta configurata in Compose. Il database è accessibile solo dalla rete interna di Compose.
+Apri [Chi beve?](http://localhost:8080/) e verifica lo [stato del servizio](http://localhost:8080/health). Per il login usa l’indirizzo con `localhost` e la porta configurata in Compose. Il database è accessibile solo dalla rete interna di Compose.
 
 Per arrestare lo stack usa `docker compose down`. Il volume locale conserva i dati. Le migrazioni numerate sono in `backend/src/main/resources/db/migration/` e Flyway le applica all’avvio. Il servizio legge `PORT` e risponde con HTTP 503 se non riesce a raggiungere il database dopo l’avvio.
 
@@ -33,14 +33,16 @@ In Compose, se `DATABASE_URL` è assente o vuoto, resta valida la configurazione
 
 ## Provare un account
 
-1. Apri **Account → Crea account**. Inserisci un indirizzo di prova come `giocatore@example.invalid` e una password di almeno 15 caratteri.
-2. Apri Mailpit, segui il link e conferma l’indirizzo nella pagina del gioco. Il link è valido per un’ora e si può usare una volta sola. Per richiedere un altro link, ripeti la registrazione.
-3. Accedi e prova il logout. Con **Password dimenticata?** richiedi il link di recupero, valido per 20 minuti. Il cambio password disconnette tutte le sessioni dell’account.
-4. Per eliminare l’account occorre confermare la password. In locale puoi anche eseguire `node e2e/account.mjs` dalla radice con lo stack in funzione. Lo script usa un account temporaneo che viene rimosso alla fine del test.
+1. Apri **Account → Crea account**. Scegli un nome utente univoco di 3–24 caratteri (lettere, numeri, punti, trattini e underscore) e una password di almeno 15 caratteri.
+2. La registrazione crea subito l’account e ti autentica: non vengono richiesti indirizzi email o conferme.
+3. Nel profilo puoi uscire, cambiare password confermando quella attuale (le altre sessioni vengono revocate) oppure eliminare l’account. Non esiste un recupero password via email; conserva le tue credenziali.
+4. In locale puoi eseguire `node e2e/account.mjs` dalla radice con lo stack in funzione. Lo script usa un account temporaneo.
 
-Il server usa Argon2id e salva solo le impronte dei token di accesso e dei link email. Le sessioni durano sette giorni. Il cookie `__Host-chibeve` è Secure, HttpOnly e SameSite=Lax. Le richieste di modifica richiedono l’origine prevista e il token CSRF. I limiti dei tentativi sono conservati in PostgreSQL. Il browser non conserva password o token in localStorage.
+Il server usa Argon2id e salva solo le impronte dei token di accesso. Le sessioni durano sette giorni. Il cookie `__Host-chibeve` è Secure, HttpOnly e SameSite=Lax. Le richieste di modifica richiedono l’origine prevista e il token CSRF. I limiti dei tentativi sono conservati in PostgreSQL. Il browser non conserva password o token in localStorage.
 
-In locale Compose imposta `PUBLIC_ORIGIN` e usa SMTP verso Mailpit. In HTTPS il server usa l’API Resend e richiede `MAIL_FROM` e `RESEND_API_KEY` come variabili di ambiente. Il mittente deve appartenere a un dominio verificato. Il servizio usa `PUBLIC_ORIGIN` oppure `RENDER_EXTERNAL_URL` come origine esatta, senza barra finale. Se la consegna fallisce o il processo si arresta durante l’invio, occorre richiedere un nuovo link.
+Il servizio usa `PUBLIC_ORIGIN` oppure `RENDER_EXTERNAL_URL` come origine esatta, senza barra finale. Non sono necessari Mailpit, SMTP, Resend, `MAIL_FROM` o `RESEND_API_KEY`.
+
+La migrazione V6 rinomina il precedente identificatore email in nome utente mantenendo ID, password, sessioni e collegamenti alle lobby. Gli account preesistenti accedono con il loro identificatore originale e la stessa password. I link di verifica/recupero pendenti non sono più utilizzabili.
 
 ## Controlli di sviluppo
 
@@ -96,7 +98,7 @@ Ognuno può scegliere la propria preferenza. Nel primo gioco tutti ricevono punt
 
 - **Frontend** in React e TypeScript, con CSS Modules e due temi basati su variabili CSS.
 - **Backend** in Kotlin/Ktor; monolite modulare, senza microservizi o framework DDD aggiuntivi.
-  - **Account**: registrazione, identità, sessioni e mail. La lobby usa un `IdentityGateway` per risolvere l'identità già autenticata.
+  - **Account**: registrazione, credenziali e sessioni. La lobby usa un `IdentityGateway` per risolvere l'identità già autenticata.
   - **Lobby**: aggregate root `Lobby`, membri `Player`, impostazioni e tipi dei comandi; regole di capienza, ready, host e transizioni in `lobby/domain`. Le invarianti sono testabili senza database.
   - **Game**: aggregate `ImpostorRound` e comandi di gioco in `game/domain`, senza dipendenze da Ktor, JDBC o JSON. I ruoli e i voti segreti vengono proiettati in una vista personale.
   - **Application**: `LobbyService` coordina i casi d'uso attraverso porte (`LobbyRepository`, `IdentityGateway`, `RoundRepository`, `LobbyUnitOfWork`). Un comando produce un cambiamento tipizzato; la persistenza non decide le regole.
@@ -117,7 +119,7 @@ Il file `render.yaml` descrive un ambiente di prova a Francoforte, con un web se
 
 ### Scelta del piano
 
-Stima mensile in USD su workspace Hobby, prima di imposte, dominio, email ed eventuali eccedenze. Verifica del listino del 1 gennaio 2027.
+Stima mensile in USD su workspace Hobby, prima di imposte, dominio ed eventuali eccedenze. Verifica del listino del 1 gennaio 2027.
 
 | Configurazione | Costo di base | Limite principale |
 | --- | ---: | --- |
@@ -127,16 +129,14 @@ Stima mensile in USD su workspace Hobby, prima di imposte, dominio, email ed eve
 
 Il servizio Free si sospende dopo 15 minuti senza traffico in ingresso, inclusi i messaggi WebSocket. Il risveglio richiede circa un minuto. Il workspace ha 750 ore gratuite al mese. Allo scadere dei 30 giorni di PostgreSQL Free ci sono altri 14 giorni per passare a pagamento, poi i dati vengono eliminati. Per conservare i dati senza interruzione, esportali o cambia piano prima della scadenza. Su un piano a pagamento imposta esplicitamente `diskSizeGB` a 1 per rispettare questa stima.
 
-Il servizio Free blocca le porte SMTP 25, 465 e 587. In produzione viene usata l’API HTTPS di Resend. Il mittente di prova può inviare solo al proprio indirizzo. Per gli altri account occorre un dominio verificato. Il piano gratuito di Resend include 3.000 invii mensili con un massimo di 100 al giorno.
-
-Fonti ufficiali · [Render Free](https://render.com/docs/free) · [Prezzi](https://render.com/pricing) · [PostgreSQL](https://render.com/hosting/postgresql) · [Blueprint](https://render.com/docs/blueprint-spec) · [Resend](https://resend.com/pricing) · [Domini email](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain).
+Fonti ufficiali · [Render Free](https://render.com/docs/free) · [Prezzi](https://render.com/pricing) · [PostgreSQL](https://render.com/hosting/postgresql) · [Blueprint](https://render.com/docs/blueprint-spec).
 
 ### Procedura di rilascio manuale
 
 1. Prima di ogni rilascio confermare commit, piano, eventuali costi e autorizzazione. Attendere la revisione e il merge delle PR in ordine. Il primo collegamento del Blueprint può creare subito risorse e avviare il servizio.
 2. Solo dopo l’autorizzazione, collegare `main` al Blueprint con **Auto Sync** disattivato. `autoDeployTrigger` è già impostato su `off` per il servizio. Non abilitare deploy automatici o preview a consumo.
-3. Impostare `MAIL_FROM` e `RESEND_API_KEY` nelle impostazioni riservate di Render. Verificare che il dominio del mittente sia autorizzato. Se si usa un dominio personalizzato, impostare anche `PUBLIC_ORIGIN` con l’origine HTTPS esatta e usare quella per tutti gli accessi.
-4. Controllare l’esito di Flyway, la risposta 200 di `/health`, la pagina iniziale e l’accesso. Verificare l’arrivo di un messaggio di prova solo su un indirizzo autorizzato. Prima di migrazioni successive, predisporre un backup e controllare la compatibilità con la versione precedente.
+3. Non occorre configurare un provider email. Se si usa un dominio personalizzato, impostare `PUBLIC_ORIGIN` con l’origine HTTPS esatta e usare quella per tutti gli accessi.
+4. Controllare l’esito di Flyway, la risposta 200 di `/health`, la pagina iniziale e l’accesso. Verificare registrazione immediata e login con un account di prova. Prima di migrazioni successive, predisporre un backup e controllare la compatibilità con la versione precedente.
 
 ### Più istanze e WebSocket
 

@@ -80,3 +80,10 @@ internal class Config(
         }
     }
 }
+
+internal fun publicOrigin(env: Map<String, String> = System.getenv()): String {
+    val value = requireNotNull(env["PUBLIC_ORIGIN"] ?: env["RENDER_EXTERNAL_URL"]) { "Missing PUBLIC_ORIGIN" }
+    val local = Regex("""http://localhost(:[0-9]+)?""").matches(value)
+    require(local || Regex("""https://[a-zA-Z0-9.-]+(:[0-9]+)?""").matches(value)) { "Invalid PUBLIC_ORIGIN" }
+    return value
+}
