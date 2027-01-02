@@ -129,6 +129,12 @@ Stima usa misure arrotondate dalle schede NASA con il collegamento in ogni riga.
 
 Ogni funzionalità ha un branch dedicato e una pull request verso `main`. Il workflow `.github/workflows/ci.yml` esegue lint, test, build e avvio di prova di Docker Compose per ogni PR verso `main`. I rilasci su Render richiedono una conferma separata.
 
+### Versioni per funzionalità
+
+La CI mostra la versione prevista nel riepilogo di ogni PR. Il tag Git `v0.N.0` identifica la PR numero N, incluse correzioni e modifiche tecniche. Per esempio, `v0.10.0` identifica Guess the Age e `v0.20.0` la validazione delle risposte. Il numero indica la PR anche quando i merge avvengono fuori ordine. Per ricostruire la cronologia usa `git log --decorate main`.
+
+A ogni push su `main`, il workflow **Versioni delle PR** recupera anche le PR precedenti e crea i tag mancanti sui commit di integrazione presenti nella storia di `main`. Ignora le PR chiuse senza merge. Un tag in conflitto blocca il gruppo di modifiche. Puoi rieseguire la sincronizzazione da Actions su `main`. I tag identificano il sorgente e sono indipendenti dalle versioni di sviluppo di Maven e npm. Il deploy su Render resta manuale.
+
 Il test multiplayer percorre tutte e nove le modalità con cinque client nella stessa stanza. La CI verifica anche il riavvio durante Impostore.
 
 ## Render
