@@ -228,6 +228,7 @@ class DatabaseTest {
                 assertEquals(409, beforeReady.status)
 
                 for ((token, csrf) in listOf(firstCredentials, secondCredentials)) {
+                    val commandId = java.util.UUID.randomUUID().toString()
                     assertEquals(
                         200,
                         service.command(
@@ -237,8 +238,28 @@ class DatabaseTest {
                             token,
                             csrf,
                             kotlinx.serialization.json.buildJsonObject { put("ready", true) },
+                            commandId,
                         ).status,
                     )
+                    // Replaying the same command must return its original result, not apply the new payload.
+                    assertEquals(
+                        200,
+                        service.command(
+                            "ready",
+                            code,
+                            "",
+                            token,
+                            csrf,
+                            kotlinx.serialization.json.buildJsonObject { put("ready", false) },
+                            commandId,
+                        ).status,
+                    )
+                    val current = service.read(code, "", token)
+                    val ownPlayer = kotlinx.serialization.json.Json.parseToJsonElement(current.body)
+                        .jsonObject.getValue("players").jsonArray.single {
+                            it.jsonObject.getValue("self").jsonPrimitive.content == "true"
+                        }.jsonObject
+                    assertEquals("true", ownPlayer.getValue("ready").jsonPrimitive.content)
                 }
                 val started = service.command(
                     "start",
