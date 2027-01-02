@@ -9,10 +9,11 @@ type Props = {
   players: Player[]
   roundNumber: number
   busy: boolean
+  next?: string
   command: (action: string, fields?: Record<string, unknown>) => Promise<void>
 }
 
-export function ImpostorGame({ game, players, roundNumber, busy, command }: Props) {
+export function ImpostorGame({ game, players, roundNumber, busy, command, next }: Props) {
   const self = players.find(p => p.self)
   const [word, setWord] = useState('')
   const playerName = (id?: string) => players.find(p => p.id === id)?.name ?? 'Giocatore uscito'
@@ -30,7 +31,7 @@ export function ImpostorGame({ game, players, roundNumber, busy, command }: Prop
 
   return (
     <section className={s.game} aria-labelledby="round-title">
-      <h3 id="round-title">Impostore · Manche {roundNumber}</h3>
+      <div className={s.playerHeading}><h3 id="round-title">Impostore</h3><span>#{roundNumber}</span></div>
       {game.phase !== 'result' && (
         <SecretCard key={game.phase}>
           <strong>{game.role === 'impostor' ? 'Sei l’impostore!' : game.word}</strong>
@@ -70,6 +71,7 @@ export function ImpostorGame({ game, players, roundNumber, busy, command }: Prop
             <li key={player.id}>{player.name}: {player.points ?? 0}</li>)}</ul>
           <small>Vince chi accumula meno punti.</small>
           {roundNumber % 15 === 0 && <p role="status">Pausa acqua! Prendetevi un momento prima di ripartire.</p>}
+          {next && <p>Prossimo gioco · <b>{next}</b></p>}
           {self?.host ? <Button disabled={busy} onClick={() => void command('again')}>Prepara nuova manche</Button> : <p>In attesa dell’host.</p>}
         </div>
       ) : <Button variant="subtle" disabled={busy} onClick={() => void command('skip')}>Salta la manche</Button>}

@@ -187,3 +187,38 @@
   cursor: pointer;
 }
 .choices button[aria-pressed="true"] { color: var(--color-on-mode); background: var(--mode-surface); box-shadow: var(--shadow-card); font-weight: 700; }
+
+.game :is(h3, h4) { margin: 0; }
+.panel[data-playing] .game { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.game .playerHeading { gap: var(--space-item); }
+.game .playerHeading > span { flex-shrink: 0; }
+.game .result .playerHeading > span { flex-shrink: 1; }
+.medallion {
+  display: grid;
+  padding: var(--space-item);
+  border-radius: 50%;
+  border: var(--border-control);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  transform: rotate(-8deg);
+}
+.medallion:has(svg[width="64"]) { animation: pulse var(--motion-pulse) infinite alternate; }
+@keyframes pulse { to { transform: rotate(7deg) scale(1.09); } }
+button.pass {
+  width: 100%;
+  min-height: 5.5rem;
+  font: var(--font-heading);
+  overflow-wrap: anywhere;
+}
+.responses { display: grid; list-style: none; padding: 0; gap: var(--space-tight); }
+.responses li {
+  display: flex;
+  gap: var(--space-item);
+  padding: var(--space-item);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-radius: var(--radius-small);
+  background: var(--color-subtle);
+}
+.responses span { max-width: 100%; }
+.voteOptions button { overflow-wrap: anywhere; min-width: 0; }

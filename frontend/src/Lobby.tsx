@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Check, Copy, DoorOpen, Play, Plus, UsersRound } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { ImpostorGame } from './ImpostorGame'
@@ -34,6 +34,10 @@ export function Lobby() {
   const [notice, setNotice] = useState('')
 
   const self = snapshot?.players.find(player => player.self)
+  const status = snapshot?.lobby.status
+  useEffect(() => {
+    if (status && status !== 'waiting') window.scrollTo?.({ top: 0, behavior: 'instant' })
+  }, [status])
   const isHost = Boolean(self?.host)
   const allReady = Boolean(snapshot && snapshot.players.length >= 3 && snapshot.players.every(player => player.ready && player.online))
 
@@ -188,7 +192,7 @@ export function Lobby() {
         Regola · {rule.replace(/\{([a-f0-9-]{36})\}/g, (_,id) => snapshot.players.find(p => p.id === id)?.name ?? 'Giocatore uscito')} manche
       </p>)}
       {snapshot.panel ? <PartyGame snapshot={snapshot} panel={snapshot.panel} key={snapshot.panel.token}
-        busy={busy} command={command} /> : snapshot.game ? <ImpostorGame key={snapshot.lobby.roundNumber} game={snapshot.game}
+        busy={busy} command={command} /> : snapshot.game ? <ImpostorGame key={snapshot.lobby.roundNumber} game={snapshot.game} next={title(order[1] ?? order[0])}
               players={snapshot.players} roundNumber={snapshot.lobby.roundNumber ?? 1} busy={busy} command={command} /> :
               <p className={styles.started}>La manche non è disponibile.</p>}
       <Button variant="subtle" disabled={busy} onClick={() => void leaveLobby()}>Lascia la lobby</Button>
@@ -299,6 +303,7 @@ export function Lobby() {
               {isHost && (
                 <div className={styles.hostControls}>
                   <strong>Scegli uno o più giochi</strong>
+                  <small>Tocca i giochi nell’ordine che preferisci. Tocca di nuovo per rimuoverli.</small>
                   <div className={styles.choices}>{modes.filter(m => available.includes(m.id)).map(m => {
                     const index = order.indexOf(m.id)
                     return <button type="button" key={m.id} data-mode={m.id} aria-pressed={index >= 0}
