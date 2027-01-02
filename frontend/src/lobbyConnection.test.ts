@@ -35,3 +35,7 @@ it('ignores stale responses while allowing presence changes at the same state ve
   const offline = { ...snapshot, players: [{ ...snapshot.players[0], online: false }] }
   expect(mergeSnapshot(snapshot, offline)).toBe(offline)
 })
+
+it('preserves React state identity for an unchanged heartbeat', () => {
+  expect(mergeSnapshot(snapshot, structuredClone(snapshot))).toBe(snapshot)
+})

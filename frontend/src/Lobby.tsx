@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { memo, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Check, Copy, DoorOpen, Play, Plus, UsersRound } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { ImpostorGame } from './ImpostorGame'
@@ -9,8 +9,15 @@ import styles from './Lobby.module.css'
 import modes from './content/modalita.json'
 import { PartyGame } from './PartyGame'
 
+const InviteQR = memo(function InviteQR({ code }: { code: string }) {
+  return <QRCodeSVG value={inviteUrl(code)} size={152} marginSize={4} title="QR di invito alla lobby" />
+})
+
+type Settings = { rotation: string[], intensity: string }
+
 function messageFor(status: number) {
   if (status === 401 || status === 403) return 'Sessione non valida o scaduta. Riprova ad accedere.'
+  if (status === 413) return 'Il testo è troppo lungo. Accorcialo e riprova.'
   if (status === 404) return 'Lobby non trovata o scaduta.'
   if (status === 409) return 'La lobby è cambiata. Aggiorna e riprova.'
   return 'Non è stato possibile completare la richiesta.'
@@ -27,6 +34,9 @@ export function Lobby() {
   const [code, setCode] = useState(invitedCode)
   const [name, setName] = useState('')
   const [alcohol, setAlcohol] = useState(false)
+  const [draft, setDraft] = useState<Settings>()
+  const queued = useRef<Settings | undefined>(undefined)
+  const saving = useRef(false)
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
   const [error, setError] = useState('')
@@ -34,6 +44,9 @@ export function Lobby() {
   const [custom, setCustom] = useState('')
   const [notice, setNotice] = useState('')
 
+  useEffect(() => {
+    if (error) document.querySelector<HTMLElement>('[data-lobby-error]')?.scrollIntoView?.({ block: 'nearest' })
+  }, [error])
   const self = snapshot?.players.find(player => player.self)
   const shared = snapshot?.lobby.shared
   const receiver = snapshot?.players.find(p => p.id === snapshot.lobby.passTo)
@@ -62,7 +75,7 @@ export function Lobby() {
       const next = await parseResponse(response)
       enter(next)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : messageFor(0))
+      setError(reason instanceof TypeError ? 'Connessione interrotta. Riprova tra poco.' : reason instanceof Error ? reason.message : messageFor(0))
     } finally {
       pending.current = false
       setBusy(false)
@@ -85,7 +98,7 @@ export function Lobby() {
       const next = await parseResponse(response)
       enter(next)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : messageFor(0))
+      setError(reason instanceof TypeError ? 'Connessione interrotta. Riprova tra poco.' : reason instanceof Error ? reason.message : messageFor(0))
     } finally {
       pending.current = false
       setBusy(false)
@@ -118,7 +131,7 @@ export function Lobby() {
       if (action === 'seat') { setSeat(''); setAlcohol(false) }
       if (action === 'card') setCustom('')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : messageFor(0))
+      setError(reason instanceof TypeError ? 'Connessione interrotta. Riprova tra poco.' : reason instanceof Error ? reason.message : messageFor(0))
     } finally {
       pending.current = false
       setBusy(false)
@@ -172,18 +185,34 @@ export function Lobby() {
       exit()
       setNotice('Hai lasciato la lobby.')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : messageFor(0))
+      setError(reason instanceof TypeError ? 'Connessione interrotta. Riprova tra poco.' : reason instanceof Error ? reason.message : messageFor(0))
     } finally {
       pending.current = false
       setBusy(false)
     }
   }
 
-  const order = (snapshot?.lobby.rotation ?? snapshot?.lobby.mode ?? 'impostore').split(',')
+  const order = draft?.rotation ?? (snapshot?.lobby.rotation ?? snapshot?.lobby.mode ?? 'impostore').split(',')
   const available = (snapshot?.lobby.available ?? 'impostore').split(',')
   const title = (id: string) => modes.find(m => m.id === id)?.title
-  const configure = (rotation: string[], intensity = snapshot?.lobby.intensity) =>
-    void command('configure', { mode: rotation[0], rotation: rotation.join(','), intensity })
+  async function configure(rotation: string[], intensity = draft?.intensity ?? snapshot?.lobby.intensity ?? 'medium') {
+    queued.current = { rotation, intensity }
+    setDraft(queued.current)
+    if (saving.current) return
+    saving.current = true
+    try {
+      while (queued.current) {
+        const settings = queued.current
+        queued.current = undefined
+        await command('configure', {
+          mode: settings.rotation[0], rotation: settings.rotation.join(','), intensity: settings.intensity,
+        })
+      }
+    } finally {
+      saving.current = false
+      setDraft(undefined)
+    }
+  }
 
   if (snapshot && snapshot.lobby.status !== 'waiting') {
     return <section className={styles.panel} data-playing data-mode={snapshot.lobby.mode}>
@@ -191,7 +220,7 @@ export function Lobby() {
         <small>{snapshot.lobby.code} · {self?.name}</small>
         <small role="status">{connection === 'live' ? 'In diretta' : 'Sincronizzazione…'}</small>
       </div>
-      {error && <p className={styles.error} role="alert">{error}</p>}
+      {error && <p className={styles.error} role="alert" data-lobby-error>{error}</p>}
       {snapshot.lobby.rules?.map(rule => <p key={rule} className={styles.notice}>
         Regola · {rule.replace(/\{([a-f0-9-]{36})\}/g, (_,id) => snapshot.players.find(p => p.id === id)?.name ?? 'Giocatore uscito')} manche
       </p>)}
@@ -219,7 +248,7 @@ export function Lobby() {
         <p>Crea una stanza o entra con il codice degli amici.</p>
       </div>
       {accessLost && !snapshot && <p className={styles.notice} role="status">Entra con il tuo nome oppure accedi per recuperare la lobby.</p>}
-      {error && <p className={styles.error} role="alert">{error}</p>}
+      {error && <p className={styles.error} role="alert" data-lobby-error>{error}</p>}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
       {!snapshot ? (
         <div className={styles.entry}>
@@ -285,7 +314,7 @@ export function Lobby() {
             </Button>
           </div>
           <div className={styles.share}>
-            <QRCodeSVG value={inviteUrl(snapshot.lobby.code)} size={152} marginSize={4} title="QR di invito alla lobby" />
+            <InviteQR code={snapshot.lobby.code} />
             <Button variant="surface" onClick={() => void shareLobby()}>Copia link di invito</Button>
           </div>
           </>}
@@ -337,7 +366,7 @@ export function Lobby() {
                   <div className={styles.choices}>{modes.filter(m => available.includes(m.id)).map(m => {
                     const index = order.indexOf(m.id)
                     return <button type="button" key={m.id} data-mode={m.id} aria-pressed={index >= 0}
-                      disabled={busy || (index >= 0 && order.length === 1)}
+                      disabled={(busy && !draft) || (index >= 0 && order.length === 1)}
                       onClick={() => configure(index < 0 ? [...order, m.id] : order.filter(id => id !== m.id))}>
                       {index >= 0 && (index+1) + ' · '}{m.title}
                     </button>
@@ -356,9 +385,9 @@ export function Lobby() {
                   <label>
                     Intensità
                     <select
-                      value={snapshot.lobby.intensity}
+                      value={draft?.intensity ?? snapshot.lobby.intensity}
                       onChange={event => configure(order, event.target.value)}
-                      disabled={busy}
+                      disabled={busy && !draft}
                     >
                       <option value="soft">Tranquilla</option>
                       <option value="medium">Media</option>

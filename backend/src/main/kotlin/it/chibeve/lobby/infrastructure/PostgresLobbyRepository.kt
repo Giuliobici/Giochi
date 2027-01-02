@@ -121,7 +121,7 @@ internal class PostgresLobbyRepository(
     }
 
     override fun touch(playerId: UUID) {
-        c.execute("UPDATE lobby_players SET last_seen_at=now() WHERE id=?", playerId)
+        c.execute("UPDATE lobby_players SET last_seen_at=now() WHERE id=? AND last_seen_at<now()-interval '5 seconds'", playerId)
     }
 
     override fun renew(id: UUID) {
