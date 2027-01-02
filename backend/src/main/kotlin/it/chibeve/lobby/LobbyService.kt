@@ -69,6 +69,8 @@ internal class LobbyService(private val db: DataSource) {
     }
 
     fun create(session: String, csrf: String): LobbyResult = tx {
+        prepareStatement("DELETE FROM lobbies WHERE expires_at <= now()").use { it.executeUpdate() }
+        prepareStatement("DELETE FROM lobby_command_receipts WHERE created_at < now() - interval '24 hours'").use { it.executeUpdate() }
         val account = prepareStatement("""SELECT account_id, csrf FROM sessions
             WHERE token_hash=? AND expires_at>now() FOR UPDATE""").use {
             it.setString(1, hash(session))
@@ -95,6 +97,7 @@ internal class LobbyService(private val db: DataSource) {
         val cleanName = name.trim()
         if (cleanName.length !in 2..20 || cleanName.any { it.isISOControl() }) return LobbyResult(400, jsonError("Inserisci un nome da 2 a 20 caratteri."))
         return tx {
+            prepareStatement("DELETE FROM lobbies WHERE expires_at <= now()").use { it.executeUpdate() }
             val lobby = prepareStatement("SELECT id, status FROM lobbies WHERE code=? AND expires_at>now() FOR UPDATE").use {
                 it.setString(1, code.uppercase())
                 it.executeQuery().use { rs -> if (rs.next()) rs.getObject(1, UUID::class.java) to rs.getString(2) else null }
@@ -144,9 +147,16 @@ internal class LobbyService(private val db: DataSource) {
         LobbyResult(200, snapshot(actor.lobbyId, actor.playerId, actor.csrf))
     }
 
-    fun command(action: String, code: String, session: String, guest: String, csrf: String, fields: JsonObject): LobbyResult = tx {
+    fun command(action: String, code: String, session: String, guest: String, csrf: String, fields: JsonObject, commandId: String = UUID.randomUUID().toString()): LobbyResult = tx {
         val actor = actor(session, guest, code) ?: return@tx LobbyResult(403, jsonError("Non fai parte di questa lobby."))
         if (!MessageDigest.isEqual(actor.csrf.toByteArray(), csrf.toByteArray())) return@tx LobbyResult(403, jsonError("Token di sicurezza non valido."))
+        val parsedCommandId = runCatching { UUID.fromString(commandId) }.getOrNull()
+            ?: return@tx LobbyResult(400, jsonError("ID comando non valido."))
+        val previous = prepareStatement("SELECT response::text FROM lobby_command_receipts WHERE lobby_id=? AND player_id=? AND command_id=?").use {
+            it.setObject(1, actor.lobbyId); it.setObject(2, actor.playerId); it.setObject(3, parsedCommandId)
+            it.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else null }
+        }
+        if (previous != null) return@tx LobbyResult(200, previous)
         val lobby = prepareStatement("SELECT host_player_id, status FROM lobbies WHERE id=? FOR UPDATE").use {
             it.setObject(1, actor.lobbyId); it.executeQuery().use { rs -> if (rs.next()) rs.getObject(1, UUID::class.java) to rs.getString(2) else null }
         } ?: return@tx LobbyResult(404, jsonError("Lobby non trovata."))
@@ -226,7 +236,18 @@ internal class LobbyService(private val db: DataSource) {
             else -> return@tx LobbyResult(404, jsonError("Comando non riconosciuto."))
         }
         prepareStatement("UPDATE lobbies SET version=version+1, updated_at=now(), expires_at=now()+interval '12 hours' WHERE id=?").use { it.setObject(1, actor.lobbyId); it.executeUpdate() }
-        LobbyResult(200, snapshot(actor.lobbyId, actor.playerId, actor.csrf))
+        val response = snapshot(actor.lobbyId, actor.playerId, actor.csrf)
+        prepareStatement("INSERT INTO lobby_command_receipts(lobby_id, player_id, command_id, response) VALUES (?, ?, ?, ?::jsonb) ON CONFLICT DO NOTHING").use {
+            it.setObject(1, actor.lobbyId); it.setObject(2, actor.playerId); it.setObject(3, parsedCommandId); it.setString(4, response); it.executeUpdate()
+        }
+        LobbyResult(200, response)
+    }
+
+    fun cleanupExpired() {
+        tx {
+            prepareStatement("DELETE FROM lobbies WHERE expires_at <= now()").use { it.executeUpdate() }
+            prepareStatement("DELETE FROM lobby_command_receipts WHERE created_at < now() - interval '24 hours'").use { it.executeUpdate() }
+        }
     }
 
     private fun java.sql.Connection.snapshot(lobbyId: UUID, viewerId: UUID, viewerCsrf: String?): String {
@@ -242,13 +263,13 @@ internal class LobbyService(private val db: DataSource) {
             }
         }
         val players = buildJsonArray {
-            prepareStatement("""SELECT id, display_name, is_ready, alcohol_enabled FROM lobby_players
+            prepareStatement("""SELECT id, display_name, is_ready, alcohol_enabled, last_seen_at > now() - interval '45 seconds' FROM lobby_players
                 WHERE lobby_id=? ORDER BY joined_at""").use {
                 it.setObject(1, lobbyId); it.executeQuery().use { rs ->
                     while (rs.next()) add(buildJsonObject {
                         val id = rs.getObject(1, UUID::class.java)
                         put("id", id.toString()); put("name", rs.getString(2))
-                        put("ready", rs.getBoolean(3)); put("alcohol", rs.getBoolean(4))
+                        put("ready", rs.getBoolean(3)); put("alcohol", rs.getBoolean(4)); put("online", rs.getBoolean(5))
                         put("host", id == UUID.fromString(lobby["hostPlayerId"]!!.jsonPrimitive.content))
                         put("self", id == viewerId)
                         if (id == viewerId && viewerCsrf != null) put("csrfToken", viewerCsrf)
