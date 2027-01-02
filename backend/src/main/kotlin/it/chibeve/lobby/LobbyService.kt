@@ -152,14 +152,14 @@ internal class LobbyService(private val db: DataSource) {
         if (!MessageDigest.isEqual(actor.csrf.toByteArray(), csrf.toByteArray())) return@tx LobbyResult(403, jsonError("Token di sicurezza non valido."))
         val parsedCommandId = runCatching { UUID.fromString(commandId) }.getOrNull()
             ?: return@tx LobbyResult(400, jsonError("ID comando non valido."))
+        val lobby = prepareStatement("SELECT host_player_id, status FROM lobbies WHERE id=? FOR UPDATE").use {
+            it.setObject(1, actor.lobbyId); it.executeQuery().use { rs -> if (rs.next()) rs.getObject(1, UUID::class.java) to rs.getString(2) else null }
+        } ?: return@tx LobbyResult(404, jsonError("Lobby non trovata."))
         val previous = prepareStatement("SELECT response::text FROM lobby_command_receipts WHERE lobby_id=? AND player_id=? AND command_id=?").use {
             it.setObject(1, actor.lobbyId); it.setObject(2, actor.playerId); it.setObject(3, parsedCommandId)
             it.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else null }
         }
         if (previous != null) return@tx LobbyResult(200, previous)
-        val lobby = prepareStatement("SELECT host_player_id, status FROM lobbies WHERE id=? FOR UPDATE").use {
-            it.setObject(1, actor.lobbyId); it.executeQuery().use { rs -> if (rs.next()) rs.getObject(1, UUID::class.java) to rs.getString(2) else null }
-        } ?: return@tx LobbyResult(404, jsonError("Lobby non trovata."))
         val isHost = lobby.first == actor.playerId
         when (action) {
             "ready" -> {
