@@ -73,14 +73,19 @@ internal class LobbyService(private val db: DataSource) {
     }
 
     private fun java.sql.Connection.repairHost(lobbyId: UUID) {
-        // Account deletion may remove the current host through the foreign key.
-        execute(
-            """UPDATE lobbies SET host_player_id=(
-                SELECT id FROM lobby_players WHERE lobby_id=? ORDER BY
-                (last_seen_at > now() - interval '45 seconds') DESC, joined_at, id LIMIT 1
-            ), version=version+1 WHERE id=? AND host_player_id IS NULL""",
-            lobbyId, lobbyId,
-        )
+        // Keep the host during a short network interruption. After the presence lease
+        // expires, another online member can continue. Account deletion also clears the FK.
+        val next = one(
+            """SELECT p.id FROM lobby_players p JOIN lobbies l ON l.id=p.lobby_id
+                WHERE l.id=? AND (l.host_player_id IS NULL OR (
+                    p.last_seen_at>now()-interval '45 seconds' AND NOT EXISTS (
+                        SELECT 1 FROM lobby_players h WHERE h.id=l.host_player_id AND h.last_seen_at>now()-interval '45 seconds'
+                    )
+                ))
+                ORDER BY (p.last_seen_at>now()-interval '45 seconds') DESC, p.joined_at, p.id LIMIT 1""",
+            lobbyId,
+        ) { it.getObject(1, UUID::class.java) } ?: return
+        execute("UPDATE lobbies SET host_player_id=?, version=version+1 WHERE id=? AND host_player_id IS DISTINCT FROM ?", next, lobbyId, next)
     }
 
     fun create(session: String, csrf: String): LobbyResult = tx {
@@ -157,6 +162,7 @@ internal class LobbyService(private val db: DataSource) {
         execute("UPDATE lobby_players SET last_seen_at=now() WHERE id=?", actor.playerId)
         execute("UPDATE lobbies SET expires_at=now()+interval '12 hours' WHERE id=? AND expires_at<now()+interval '11 hours 55 minutes'", lobbyId)
         repairHost(lobbyId)
+        ImpostorGames.repairDepartures(this, lobbyId)
         LobbyResult(200, snapshot(actor.lobbyId, actor.playerId, actor.csrf))
     }
 
@@ -164,6 +170,7 @@ internal class LobbyService(private val db: DataSource) {
         val lobbyId = lockLobby(code) ?: return@tx LobbyResult(404, jsonError("Lobby non trovata o scaduta."))
         val actor = actor(session, guest, lobbyId) ?: return@tx LobbyResult(403, jsonError("Non fai parte di questa lobby."))
         repairHost(lobbyId)
+        ImpostorGames.repairDepartures(this, lobbyId)
         if (!MessageDigest.isEqual(actor.csrf.toByteArray(), csrf.toByteArray())) return@tx LobbyResult(403, jsonError("Token di sicurezza non valido."))
         val parsedCommandId = runCatching { UUID.fromString(commandId) }.getOrNull()
             ?: return@tx LobbyResult(400, jsonError("ID comando non valido."))
@@ -201,6 +208,16 @@ internal class LobbyService(private val db: DataSource) {
                 if (!exists) return@tx LobbyResult(404, jsonError("Giocatore non trovato."))
                 prepareStatement("UPDATE lobbies SET host_player_id=?, updated_at=now() WHERE id=?").use { it.setObject(1, target); it.setObject(2, actor.lobbyId); it.executeUpdate() }
             }
+            "remove" -> {
+                if (!isHost || lobby.second != "waiting") return@tx LobbyResult(403, jsonError("Solo l'host può rimuovere un giocatore offline."))
+                val target = (fields["playerId"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                    ?: return@tx LobbyResult(400, jsonError("Giocatore non valido."))
+                val removed = execute(
+                    "DELETE FROM lobby_players WHERE lobby_id=? AND id=? AND id<>? AND last_seen_at<=now()-interval '45 seconds'",
+                    lobbyId, target, actor.playerId,
+                )
+                if (removed == 0) return@tx LobbyResult(409, jsonError("Il giocatore è online o non è più nella lobby."))
+            }
             "leave" -> {
                 if (isHost) {
                     val nextHost = prepareStatement(
@@ -231,6 +248,7 @@ internal class LobbyService(private val db: DataSource) {
                     it.setObject(1, actor.playerId)
                     it.executeUpdate()
                 }
+                ImpostorGames.repairDepartures(this, actor.lobbyId)
                 prepareStatement(
                     "UPDATE lobbies SET version=version+1, updated_at=now() WHERE id=?",
                 ).use {
@@ -246,7 +264,23 @@ internal class LobbyService(private val db: DataSource) {
                     it.setObject(1, actor.lobbyId); it.executeQuery().use { rs -> rs.next(); rs.getInt(1) to rs.getInt(2) }
                 }
                 if (ready.first < 3 || ready.first != ready.second) return@tx LobbyResult(409, jsonError("Servono almeno tre giocatori e tutti devono essere online e pronti."))
-                prepareStatement("UPDATE lobbies SET status='playing', updated_at=now() WHERE id=?").use { it.setObject(1, actor.lobbyId); it.executeUpdate() }
+                val mode = one("SELECT mode FROM lobbies WHERE id=?", lobbyId) { it.getString(1) }
+                if (mode != "impostore") return@tx LobbyResult(409, jsonError("Questa modalità non è ancora giocabile."))
+                ImpostorGames.start(this, lobbyId)
+            }
+            "clue", "vote", "guess", "skip" -> {
+                if (lobby.second != "playing") return@tx LobbyResult(409, jsonError("Non c'è una manche in corso."))
+                val round = ImpostorGames.load(this, lobbyId) ?: return@tx LobbyResult(409, jsonError("Manche non trovata."))
+                val next = try {
+                    round.act(actor.playerId.toString(), action, fields)
+                } catch (rule: GameRule) {
+                    return@tx LobbyResult(rule.status, jsonError(rule.message.orEmpty()))
+                }
+                ImpostorGames.save(this, lobbyId, next)
+            }
+            "again" -> {
+                if (!isHost || lobby.second != "finished") return@tx LobbyResult(403, jsonError("Solo l'host può preparare una nuova manche."))
+                ImpostorGames.reset(this, lobbyId)
             }
             else -> return@tx LobbyResult(404, jsonError("Comando non riconosciuto."))
         }
@@ -266,7 +300,7 @@ internal class LobbyService(private val db: DataSource) {
     }
 
     private fun java.sql.Connection.snapshot(lobbyId: UUID, viewerId: UUID, viewerCsrf: String?): String {
-        val lobby = prepareStatement("""SELECT code, status, mode, intensity, version, host_player_id
+        val lobby = prepareStatement("""SELECT code, status, mode, intensity, version, host_player_id, round_number
             FROM lobbies WHERE id=?""").use {
             it.setObject(1, lobbyId); it.executeQuery().use { rs ->
                 if (!rs.next()) return jsonError("Lobby non trovata.")
@@ -274,17 +308,18 @@ internal class LobbyService(private val db: DataSource) {
                     put("code", rs.getString(1)); put("status", rs.getString(2)); put("mode", rs.getString(3))
                     put("intensity", rs.getString(4)); put("version", rs.getLong(5))
                     put("hostPlayerId", rs.getObject(6, UUID::class.java).toString())
+                    put("roundNumber", rs.getInt(7))
                 }
             }
         }
         val players = buildJsonArray {
-            prepareStatement("""SELECT id, display_name, is_ready, alcohol_enabled, last_seen_at > now() - interval '45 seconds' FROM lobby_players
+            prepareStatement("""SELECT id, display_name, is_ready, alcohol_enabled, last_seen_at > now() - interval '45 seconds', points FROM lobby_players
                 WHERE lobby_id=? ORDER BY joined_at, id""").use {
                 it.setObject(1, lobbyId); it.executeQuery().use { rs ->
                     while (rs.next()) add(buildJsonObject {
                         val id = rs.getObject(1, UUID::class.java)
                         put("id", id.toString()); put("name", rs.getString(2))
-                        put("ready", rs.getBoolean(3)); put("alcohol", rs.getBoolean(4)); put("online", rs.getBoolean(5))
+                        put("ready", rs.getBoolean(3)); put("alcohol", rs.getBoolean(4)); put("online", rs.getBoolean(5)); put("points", rs.getInt(6))
                         put("host", id == UUID.fromString(lobby["hostPlayerId"]!!.jsonPrimitive.content))
                         put("self", id == viewerId)
                         if (id == viewerId && viewerCsrf != null) put("csrfToken", viewerCsrf)
@@ -292,6 +327,10 @@ internal class LobbyService(private val db: DataSource) {
                 }
             }
         }
-        return buildJsonObject { put("lobby", lobby); put("players", players) }.toString()
+        return buildJsonObject {
+            put("lobby", lobby)
+            put("players", players)
+            ImpostorGames.load(this@snapshot, lobbyId)?.let { put("game", it.view(viewerId)) }
+        }.toString()
     }
 }

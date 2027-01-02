@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Check, Copy, DoorOpen, Play, Plus, UsersRound } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
+import { ImpostorGame } from './ImpostorGame'
 import { Button, Field } from './ui/Controls'
 import { decodeSnapshot, invitedCode, inviteUrl, useLobbyConnection } from './lobbyConnection'
 import styles from './Lobby.module.css'
@@ -164,7 +165,7 @@ export function Lobby() {
           body: '{}',
         },
       )
-      if (!response.ok) throw new Error(messageFor(response.status))
+      if (!response.ok && ![403, 404].includes(response.status)) throw new Error(messageFor(response.status))
       exit()
       setNotice('Hai lasciato la lobby.')
     } catch (reason) {
@@ -255,8 +256,8 @@ export function Lobby() {
                   {player.online === false ? 'Offline' : player.ready ? 'Pronto' : 'In attesa'}
                 </span>
                 {isHost && !player.self && snapshot.lobby.status === 'waiting' &&
-                  <Button variant="subtle" disabled={busy || !player.online} onClick={() => void command('transfer', { playerId: player.id })}>
-                    Rendi host
+                  <Button variant="subtle" disabled={busy} onClick={() => void command(player.online ? 'transfer' : 'remove', { playerId: player.id })}>
+                    {player.online ? 'Rendi host' : 'Rimuovi offline'}
                   </Button>}
               </li>
             ))}
@@ -305,15 +306,18 @@ export function Lobby() {
                       <option value="intense">Intensa</option>
                     </select>
                   </label>
-                  <Button onClick={() => void command('start')} disabled={busy || !allReady}>
+                  <Button onClick={() => void command('start')} disabled={busy || !allReady || snapshot.lobby.mode !== 'impostore'}>
                     <Play size={18} aria-hidden /> Avvia partita
                   </Button>
+                  {snapshot.lobby.mode !== 'impostore' && <small>Modalità in sviluppo. Per ora puoi giocare a Impostore.</small>}
                   {!allReady && <small>Servono almeno 3 giocatori, tutti online e pronti.</small>}
                 </div>
               )}
             </>
           ) : (
-            <p className={styles.started}>La partita è iniziata.</p>
+            snapshot.game ? <ImpostorGame key={snapshot.lobby.roundNumber} game={snapshot.game}
+              players={snapshot.players} roundNumber={snapshot.lobby.roundNumber ?? 1} busy={busy} command={command} /> :
+              <p className={styles.started}>La manche non è disponibile.</p>
           )}
           <Button variant="subtle" onClick={() => void leaveLobby()} disabled={busy}><DoorOpen size={18} aria-hidden /> Lascia la lobby</Button>
         </div>

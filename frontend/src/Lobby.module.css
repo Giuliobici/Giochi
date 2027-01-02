@@ -115,3 +115,17 @@
 .connection { font-size: 0.85rem; opacity: 0.8; }
 .players li { flex-wrap: wrap; }
 .notice { overflow-wrap: anywhere; }
+.game, .result { display: grid; gap: var(--space-control); }
+.game h3 { font: var(--font-heading); }
+.game h4 { font: var(--font-control); }
+.secret, .result {
+  display: grid;
+  padding: var(--space-control);
+  gap: var(--space-item);
+  border: var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-field);
+}
+.secret strong { font: var(--font-heading); color: var(--color-accent); overflow-wrap: anywhere; }
+.clues { display: grid; gap: var(--space-tight); list-style: none; padding: 0; overflow-wrap: anywhere; }
+.voteOptions { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--space-tight); }

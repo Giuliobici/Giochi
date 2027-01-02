@@ -9,6 +9,21 @@ export type Player = {
   self: boolean
   online: boolean
   csrfToken?: string
+  points?: number
+}
+
+export type GameView = {
+  phase: 'clues' | 'vote' | 'guess' | 'result'
+  role: 'impostor' | 'civilian'
+  word?: string
+  turnPlayerId?: string
+  turn?: number
+  clues: { playerId: string; clue: string }[]
+  votesCast: number
+  hasVoted: boolean
+  outcome?: 'impostor' | 'group' | 'skipped'
+  impostorId?: string
+  guess?: string
 }
 
 export type LobbySnapshot = {
@@ -19,8 +34,10 @@ export type LobbySnapshot = {
     intensity: string
     version: number
     hostPlayerId: string
+    roundNumber?: number
   }
   players: Player[]
+  game?: GameView
 }
 
 export type ConnectionState = 'connecting' | 'live' | 'fallback' | 'offline'
@@ -56,6 +73,15 @@ export function decodeSnapshot(value: unknown): LobbySnapshot {
         (p.csrfToken !== undefined && (p.self !== true || typeof p.csrfToken !== 'string'))) throw new Error('Giocatore non valido')
   }
   if (value.players.filter(p => p.self).length !== 1) throw new Error('Identità non valida')
+  if (value.game !== undefined) {
+    const game = value.game
+    if (!record(game) || !['clues', 'vote', 'guess', 'result'].includes(String(game.phase)) ||
+        !['impostor', 'civilian'].includes(String(game.role)) ||
+        !Array.isArray(game.clues) || game.clues.some(c => !record(c) || typeof c.playerId !== 'string' || typeof c.clue !== 'string') ||
+        typeof game.votesCast !== 'number' || typeof game.hasVoted !== 'boolean' ||
+        (game.word !== undefined && typeof game.word !== 'string') ||
+        (game.phase !== 'result' && game.role === 'impostor' && game.word !== undefined)) throw new Error('Manche non valida')
+  }
   return value as LobbySnapshot
 }
 

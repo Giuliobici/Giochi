@@ -292,6 +292,34 @@ class DatabaseTest {
                         kotlinx.serialization.json.buildJsonObject { put("ready", kotlinx.serialization.json.buildJsonObject {}) },
                     ).status,
                 )
+                // Expired presence transfers the host, without removing the disconnected player.
+                val hostId = lobby.getValue("hostPlayerId").jsonPrimitive.content
+                pool.connection.use { connection ->
+                    connection.prepareStatement("UPDATE lobby_players SET last_seen_at=now()-interval '1 minute' WHERE id=?").use {
+                        it.setObject(1, java.util.UUID.fromString(hostId))
+                        it.executeUpdate()
+                    }
+                }
+                val transferred = kotlinx.serialization.json.Json.parseToJsonElement(
+                    service.read(code, "", firstCredentials.first).body,
+                ).jsonObject
+                assertTrue(
+                    transferred.getValue("players").jsonArray.single {
+                        it.jsonObject.getValue("self").jsonPrimitive.content == "true"
+                    }.jsonObject.getValue("host").jsonPrimitive.content == "true",
+                )
+                service.read(code, accountCookie, "")
+                assertEquals(
+                    200,
+                    service.command(
+                        "transfer",
+                        code,
+                        "",
+                        firstCredentials.first,
+                        firstCredentials.second,
+                        kotlinx.serialization.json.buildJsonObject { put("playerId", hostId) },
+                    ).status,
+                )
                 val beforeReady = service.command(
                     "start",
                     code,
@@ -375,6 +403,14 @@ class DatabaseTest {
                         it.jsonObject.getValue("self").jsonPrimitive.content == "true"
                     }.jsonObject.getValue("host").jsonPrimitive.content == "true",
                 )
+                pool.connection.use { connection ->
+                    connection.prepareStatement("UPDATE lobbies SET expires_at=now()-interval '1 second' WHERE code=?").use {
+                        it.setString(1, code)
+                        it.executeUpdate()
+                    }
+                }
+                service.cleanupExpired()
+                assertEquals(404, service.read(code, "", firstCredentials.first).status)
             }
         }
 
