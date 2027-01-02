@@ -7,6 +7,8 @@
 package it.chibeve
 
 import java.sql.SQLException
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import it.chibeve.auth.Auth
 import it.chibeve.auth.Reply
 import it.chibeve.lobby.LobbyService
@@ -38,6 +40,58 @@ class DatabaseTest {
             block(Config(8080, "127.0.0.1", port.toInt(), "postgres", "demo", "test-only"))
         }
     }
+
+    @Test
+    fun concurrentLobbyJoinsNeverExceedTenPlayers() =
+        withDatabase { config ->
+            openDatabase(config).use { pool ->
+                migrate(pool)
+                val auth = Auth(pool)
+                val ip = "192.0.2.45"
+                val anonymous = auth.session("", ip)
+                val fields = mapOf("email" to "capacity@example.invalid", "password" to "fifteen digits and more")
+                val registration = auth.action(
+                    "register",
+                    requireNotNull(anonymous.cookie),
+                    anonymous.body.getValue("csrf"),
+                    ip,
+                    fields,
+                )
+                auth.action(
+                    "verify",
+                    requireNotNull(anonymous.cookie),
+                    anonymous.body.getValue("csrf"),
+                    ip,
+                    mapOf("token" to requireNotNull(registration.message).token),
+                )
+                val signedIn = auth.action(
+                    "login",
+                    requireNotNull(anonymous.cookie),
+                    anonymous.body.getValue("csrf"),
+                    ip,
+                    fields,
+                )
+                val service = LobbyService(pool)
+                val created = service.create(requireNotNull(signedIn.cookie), signedIn.body.getValue("csrf"))
+                val code = kotlinx.serialization.json.Json.parseToJsonElement(created.body)
+                    .jsonObject.getValue("lobby").jsonObject.getValue("code").jsonPrimitive.content
+                val executor = Executors.newFixedThreadPool(15)
+                try {
+                    val results = executor.invokeAll((1..15).map { index ->
+                        Callable { service.join(code, "Guest $index", false, "") }
+                    }).map { it.get() }
+                    assertEquals(9, results.count { it.status == 201 })
+                    assertEquals(6, results.count { it.status == 409 })
+                    val guest = requireNotNull(results.first { it.status == 201 }.guestToken)
+                    val snapshot = service.read(code, "", guest)
+                    val players = kotlinx.serialization.json.Json.parseToJsonElement(snapshot.body)
+                        .jsonObject.getValue("players").jsonArray
+                    assertEquals(10, players.size)
+                } finally {
+                    executor.shutdownNow()
+                }
+            }
+        }
 
     @Test
     @Order(1)
