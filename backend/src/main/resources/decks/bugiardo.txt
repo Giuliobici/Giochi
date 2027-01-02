@@ -1,0 +1,30 @@
+Quante volte a settimana ti fai la doccia?|Quante volte a settimana ordini da mangiare?
+Quante ore dormi di solito a notte?|Quante ore al giorno stai al telefono?
+Quanti caffè riusciresti a bere in un giorno?|Quante fette di pizza riusciresti a mangiare?
+A che età ti piacerebbe andare in pensione?|Fino a che età ti piacerebbe vivere?
+Quanti euro spenderesti per una cena speciale?|Quanti euro spenderesti per un paio di scarpe?
+Quanti minuti ci metti a prepararti?|Quanti minuti aspetteresti un amico in ritardo?
+Quante persone inviteresti al tuo matrimonio?|Quante persone ti fanno gli auguri di compleanno?
+Quanti giorni resisteresti senza telefono?|Quanti giorni resisteresti con i tuoi suoceri?
+Da 1 a 10, quanto sei bravo a cucinare?|Da 1 a 10, quanto sei bravo a mantenere un segreto?
+Da 1 a 10, quanto sei geloso?|Da 1 a 10, quanto sei pigro?
+Quante paia di mutande porti per una settimana di vacanza?|Quante birre compreresti per una grigliata?
+Chi del gruppo porteresti su un’isola deserta?|Chi del gruppo finirebbe per primo in prigione?
+Chi del gruppo è il più affidabile?|Chi del gruppo balla peggio?
+Chi del gruppo ti presterebbe dei soldi?|Chi del gruppo si farebbe truffare più facilmente?
+Chi del gruppo sarebbe un bravo genitore?|Chi del gruppo sarebbe un pessimo presidente?
+Chi del gruppo vincerebbe un reality?|Chi del gruppo piange più facilmente?
+Un personaggio famoso con cui usciresti a cena|Un personaggio famoso che non sopporti
+Un posto dove faresti il viaggio di nozze|Un posto dove non vivresti mai
+Un cibo che mangeresti ogni giorno|Un cibo perfetto dopo una sbronza
+Una cosa che porti sempre in borsa o in tasca|Una cosa che salveresti da un incendio
+Un animale che vorresti in casa|Un animale che ti fa paura
+Un film che hai visto mille volte|Un film che trovi sopravvalutato
+Una cosa che fai appena sveglio|Una cosa che fai quando sei triste
+Un regalo che vorresti ricevere|Un oggetto che ruberesti in un hotel
+Una canzone da ballare a una festa|Una canzone da mettere a un funerale
+Una qualità che cerchi in un partner|Una qualità che deve avere un cane
+Una cosa che non presteresti mai|Una cosa che compri sempre e non usi
+Una parola per descrivere il tuo capo o un tuo prof|Una parola per descrivere il tuo ex
+Un lavoro che sognavi da bambino|Un lavoro che non faresti nemmeno strapagato
+Un posto dove portare qualcuno al primo appuntamento|Un posto dove nascondersi dalla polizia in un film
