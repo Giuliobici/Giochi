@@ -2,7 +2,7 @@ import { Account } from './account/Account'
 import { Lobby } from './Lobby'
 import { useRef, useState } from 'react'
 import {
-  Cake, BookOpen, Bomb, ChevronRight, Drama, GalleryVerticalEnd, MessagesSquare,
+  Shuffle, Cake, BookOpen, Bomb, ChevronRight, Drama, GalleryVerticalEnd, MessagesSquare,
   Ruler, Speech, UsersRound, VenetianMask, X,
 } from 'lucide-react'
 import { Button, List, Screen } from './ui/Controls'
