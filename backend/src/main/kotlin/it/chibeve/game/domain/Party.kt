@@ -42,6 +42,7 @@ internal data class Panel(
 
 internal interface PartyMode {
     val id: Mode
+    val hostLeads: Boolean get() = false
 
     fun start(round: Party): Party = round
 
@@ -60,7 +61,7 @@ internal interface PartyMode {
 }
 
 internal val modules: Map<Mode, PartyMode> =
-    listOf<PartyMode>(MostLikely, Classic, OffScript, Bluff, Liar, Story, Bomb, Birthdays, Estimates).associateBy {
+    listOf<PartyMode>(MusicQuiz, MostLikely, Classic, OffScript, Bluff, Liar, Story, Bomb, Birthdays, Estimates).associateBy {
         it.id
     }
 internal val dice = SecureRandom()

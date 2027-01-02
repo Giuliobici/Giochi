@@ -1,3 +1,4 @@
+import { LocalClip } from "./LocalClip"
 import { useState } from 'react'
 import { icons } from './modeIcons'
 import { ArrowRight, Check, Trophy, Sparkles } from 'lucide-react'
@@ -25,6 +26,7 @@ export function PartyGame({ snapshot: { lobby, players }, panel, busy, command }
   const pass = panel.options.pass
   const play = (value: string) => void command('play', { value, token: panel.token })
   const label = (value: string) => value.replace(/\{([a-f0-9-]{36})\}/g, (_, id) => name(id))
+  const dj = lobby.mode === "musica" && panel.input === "Titolo segreto"
   const waiting = !panel.input && Object.keys(panel.options).length === 0
   return <section className={s.game}>
     <div className={s.playerHeading}><h3>{mode?.title}</h3><span>#{lobby.roundNumber}</span></div>
@@ -48,11 +50,12 @@ export function PartyGame({ snapshot: { lobby, players }, panel, busy, command }
       {self.host ? <Button disabled={busy} onClick={() => void command('again')}>Prossima manche <ArrowRight /></Button> :
         <p>In attesa dell’host.</p>}
     </div> : <>
+      {dj && <LocalClip intensity={lobby.intensity}/>}
       {panel.input && <form noValidate className={s.join} onSubmit={e => { e.preventDefault(); play(answer.trim()) }}>
         <Field label={panel.input === 'number' ? 'La tua stima' : panel.input}
           inputMode={panel.input === 'number' ? 'numeric' : 'text'} autoComplete="off"
           value={answer} onChange={e => setAnswer(e.target.value)} />
-        <Button type="submit" disabled={busy}>Conferma <Check size={18}/></Button>
+        <Button type="submit" disabled={busy}>{dj ? 'Apri le risposte' : 'Conferma'} <Check size={18}/></Button>
       </form>}
       {pass ? <Button className={s.pass} disabled={busy} onClick={() => play('pass')}>
         {label(pass)} <ArrowRight aria-hidden />

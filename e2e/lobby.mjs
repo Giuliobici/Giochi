@@ -166,7 +166,7 @@ try {
   await cmd(host, 'card', { text: 'A'.repeat(121) }, 400)
   const custom = await cmd(host, 'card', { text: '@ imita un gatto' })
   assert.equal(custom.lobby.cardCount, 1)
-  const queue = ['eta', 'bugiardo', 'storia', 'bluff', 'propenso', 'copione', 'classico', 'bomba']
+  const queue = ['eta', 'bugiardo', 'storia', 'bluff', 'musica', 'propenso', 'copione', 'classico', 'bomba']
   await cmd(host, 'configure', { mode: queue[0], rotation: queue.join(','), intensity: 'intense' })
   const read = async c => (await request(room, c)).data.panel
   for (const mode of queue) {
@@ -196,6 +196,18 @@ try {
         if (mode === 'bluff') assert.deepEqual(panel.lines, {})
         await play(c, Object.keys(panel.options)[0])
       }
+    } else if (mode === 'musica') {
+      assert.equal((await read(host)).input, 'Titolo segreto')
+      assert.equal(panels.filter(p => p.input).length, 1)
+      await play(host, 'Piccola città!')
+      for (const [i,c] of guests.entries()) {
+        const panel = await read(c)
+        assert.deepEqual(panel.lines, {})
+        assert.doesNotMatch(JSON.stringify(panel), /Piccola città|Risposta errata/)
+        await play(c, i === 0 ? 'Risposta errata' : 'piccola CITTA')
+      }
+      assert.equal(state.panel.penalties.length, 1)
+      assert.equal(Object.keys(state.panel.lines).length, 5)
     } else if (mode === 'propenso') {
       for (const [i,c] of clients.entries()) await play(c, i === 1 ? 'soft' : 'adult')
       const options = Object.keys(state.panel.options)
@@ -239,7 +251,7 @@ try {
   for (const guest of guests) await cmd(guest, 'leave')
   await request(room, { ...host, status: 404 })
   await request('/account', { ...host, method: 'DELETE', body: { password } })
-  console.log('Five-client lobby, WebSocket privacy, reconnect, ten modes in one room and concurrent replay passed')
+  console.log('Five-client lobby, WebSocket privacy, reconnect, eleven modes in one room and concurrent replay passed')
 } finally {
   for (const ws of sockets) ws.close()
 }

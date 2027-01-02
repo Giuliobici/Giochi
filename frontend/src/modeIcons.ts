@@ -1,4 +1,4 @@
-import { Vote, Shuffle, Cake, Bomb, Drama, GalleryVerticalEnd, MessagesSquare,
+import { Headphones, Vote, Shuffle, Cake, Bomb, Drama, GalleryVerticalEnd, MessagesSquare,
   Ruler, Speech, VenetianMask } from 'lucide-react'
 
 export const icons = {
@@ -12,4 +12,5 @@ export const icons = {
   storia: Speech,
   bluff: Drama,
   propenso: Vote,
+  musica: Headphones,
 }
