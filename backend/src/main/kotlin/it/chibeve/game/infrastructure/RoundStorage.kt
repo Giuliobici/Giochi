@@ -1,8 +1,11 @@
 package it.chibeve.game.infrastructure
 
 import it.chibeve.game.domain.ImpostorRound
+import it.chibeve.game.domain.Party
+import it.chibeve.game.domain.Round
 import it.chibeve.game.domain.RoundOutcome
 import it.chibeve.game.domain.RoundPhase
+import it.chibeve.lobby.domain.Mode
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -50,3 +53,57 @@ internal fun roundFromStorage(state: JsonObject): ImpostorRound =
         outcome = state["outcome"]?.jsonPrimitive?.contentOrNull?.let { RoundOutcome.valueOf(it.uppercase()) },
         guess = state["guess"]?.jsonPrimitive?.contentOrNull,
     )
+
+private fun strings(values: List<String>) = JsonArray(values.map(::JsonPrimitive))
+
+private fun entries(values: Map<UUID, String>) = JsonObject(values.mapKeys { it.key.toString() }.mapValues { JsonPrimitive(it.value) })
+
+internal fun Party.stored() =
+    buildJsonObject {
+        put("mode", mode.name)
+        put("players", strings(players.map(UUID::toString)))
+        put("card", strings(card))
+        put("stage", stage)
+        put("answers", entries(answers))
+        put("votes", entries(votes))
+        put("choices", strings(choices))
+        put("loss", strings(loss.map(UUID::toString)))
+        put("deadline", deadline)
+        put("token", token)
+        put("intensity", intensity)
+    }
+
+internal fun restore(state: JsonObject): Round {
+    if ("mode" !in state)return roundFromStorage(state)
+
+    fun list(key: String) = state.getValue(key).jsonArray.map { it.jsonPrimitive.content }
+
+    fun map(key: String) =
+        state
+            .getValue(key)
+            .jsonObject
+            .mapKeys { UUID.fromString(it.key) }
+            .mapValues { it.value.jsonPrimitive.content }
+
+    fun field(key: String) = state.getValue(key).jsonPrimitive.content
+    return Party(
+        Mode.valueOf(field("mode")),
+        list("players").map(UUID::fromString),
+        list("card"),
+        field("stage"),
+        map("answers"),
+        map("votes"),
+        list("choices"),
+        list("loss").map(UUID::fromString),
+        field("deadline").toLong(),
+        field("token"),
+        field("intensity").toInt(),
+    )
+}
+
+internal fun Round.encode() =
+    when (this) {
+        is Party -> stored()
+        is ImpostorRound -> stored()
+        else -> error("Unsupported round")
+    }

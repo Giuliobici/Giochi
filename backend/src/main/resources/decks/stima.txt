@@ -1,0 +1,10 @@
+Quanto dista in media la Luna dalla Terra?|384400|km|https://science.nasa.gov/moon/facts/
+Qual è il diametro equatoriale della Terra?|12756|km|https://science.nasa.gov/earth/facts/
+Quanto misura il raggio di Marte?|3390|km|https://science.nasa.gov/mars/facts/
+Quanti milioni di km separano Venere dal Sole in media?|108|milioni di km|https://science.nasa.gov/venus/facts/
+Quanto misura il raggio di Giove?|69911|km|https://science.nasa.gov/jupiter/facts/
+Quanto misura il diametro equatoriale di Urano?|51118|km|https://science.nasa.gov/uranus/facts/
+Quanto misura il raggio di Mercurio?|2440|km|https://science.nasa.gov/mercury/facts/
+Qual è il diametro equatoriale di Saturno?|120500|km|https://science.nasa.gov/saturn/facts/
+Qual è il diametro equatoriale di Nettuno?|49528|km|https://science.nasa.gov/neptune/facts/
+Quanto misura il raggio della Luna?|1740|km|https://science.nasa.gov/moon/facts/

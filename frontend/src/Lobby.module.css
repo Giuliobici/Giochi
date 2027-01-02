@@ -162,3 +162,28 @@
 .flip strong { font: var(--font-heading); }
 .flip small { display: flex; gap: var(--space-item); align-items: center; }
 @keyframes reveal { from { transform: rotateY(86deg); } to { transform: rotateY(0); } }
+.prompt {
+  padding: var(--space-panel);
+  border-radius: var(--radius-panel);
+  background: var(--mode-surface);
+  color: var(--color-on-mode);
+  border: var(--border-control);
+  display: grid;
+  gap: var(--space-item);
+  justify-items: center;
+  text-align: center;
+  animation: reveal var(--motion-enter);
+}
+.prompt strong { font: var(--font-control); font-size: clamp(1.45rem, 5vw, 2rem); }
+.prompt a { color: inherit; }
+.choices { display: flex; flex-wrap: wrap; gap: var(--space-item); }
+.choices button {
+  padding: var(--space-item);
+  min-height: 2.8rem;
+  color: var(--color-ink);
+  background: var(--color-field);
+  border: var(--border-control);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.choices button[aria-pressed="true"] { color: var(--color-on-mode); background: var(--mode-surface); box-shadow: var(--shadow-card); font-weight: 700; }

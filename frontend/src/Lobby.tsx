@@ -6,15 +6,8 @@ import { Button, Field } from './ui/Controls'
 import { decodeSnapshot, invitedCode, inviteUrl, useLobbyConnection } from './lobbyConnection'
 import styles from './Lobby.module.css'
 
-const modes = [
-  ['classico', 'Classico'],
-  ['stima', 'Stima'],
-  ['bomba', 'Bomba'],
-  ['impostore', 'Impostore'],
-  ['bugiardo', 'Chi sta mentendo?'],
-  ['storia', 'Storia vera o balla'],
-  ['bluff', 'Bluff'],
-]
+import modes from './content/modalita.json'
+import { PartyGame } from './PartyGame'
 
 function messageFor(status: number) {
   if (status === 401 || status === 403) return 'Sessione non valida o scaduta. Riprova ad accedere.'
@@ -176,6 +169,12 @@ export function Lobby() {
     }
   }
 
+  const order = (snapshot?.lobby.rotation ?? snapshot?.lobby.mode ?? 'impostore').split(',')
+  const available = (snapshot?.lobby.available ?? 'impostore').split(',')
+  const title = (id: string) => modes.find(m => m.id === id)?.title
+  const configure = (rotation: string[], intensity = snapshot?.lobby.intensity) =>
+    void command('configure', { mode: rotation[0], rotation: rotation.join(','), intensity })
+
   if (snapshot && snapshot.lobby.status !== 'waiting') {
     return <section className={styles.panel} data-playing data-mode={snapshot.lobby.mode}>
       <div className={styles.playerHeading}>
@@ -183,7 +182,8 @@ export function Lobby() {
         <small role="status">{connection === 'live' ? 'In diretta' : 'Sincronizzazione…'}</small>
       </div>
       {error && <p className={styles.error} role="alert">{error}</p>}
-      {snapshot.game ? <ImpostorGame key={snapshot.lobby.roundNumber} game={snapshot.game}
+      {snapshot.panel ? <PartyGame snapshot={snapshot} panel={snapshot.panel} key={snapshot.panel.token}
+        busy={busy} command={command} /> : snapshot.game ? <ImpostorGame key={snapshot.lobby.roundNumber} game={snapshot.game}
               players={snapshot.players} roundNumber={snapshot.lobby.roundNumber ?? 1} busy={busy} command={command} /> :
               <p className={styles.started}>La manche non è disponibile.</p>}
       <Button variant="subtle" disabled={busy} onClick={() => void leaveLobby()}>Lascia la lobby</Button>
@@ -290,29 +290,23 @@ export function Lobby() {
               <Button variant="surface" disabled={busy} onClick={() => void command('ready', { ready: !self?.ready })}>
                 <Check size={18} aria-hidden /> {self?.ready ? 'Annulla pronto' : 'Sono pronto'}
               </Button>
+              <p>In programma · {order.map(title).join(" → ")}</p>
               {isHost && (
                 <div className={styles.hostControls}>
-                  <label>
-                    Modalità
-                    <select
-                      value={snapshot.lobby.mode}
-                      onChange={event => void command('configure', {
-                        mode: event.target.value,
-                        intensity: snapshot.lobby.intensity,
-                      })}
-                      disabled={busy}
-                    >
-                      {modes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select>
-                  </label>
+                  <strong>Scegli uno o più giochi</strong>
+                  <div className={styles.choices}>{modes.filter(m => available.includes(m.id)).map(m => {
+                    const index = order.indexOf(m.id)
+                    return <button type="button" key={m.id} data-mode={m.id} aria-pressed={index >= 0}
+                      disabled={busy || (index >= 0 && order.length === 1)}
+                      onClick={() => configure(index < 0 ? [...order, m.id] : order.filter(id => id !== m.id))}>
+                      {index >= 0 && (index+1) + ' · '}{m.title}
+                    </button>
+                  })}</div>
                   <label>
                     Intensità
                     <select
                       value={snapshot.lobby.intensity}
-                      onChange={event => void command('configure', {
-                        mode: snapshot.lobby.mode,
-                        intensity: event.target.value,
-                      })}
+                      onChange={event => configure(order, event.target.value)}
                       disabled={busy}
                     >
                       <option value="soft">Tranquilla</option>
@@ -320,10 +314,9 @@ export function Lobby() {
                       <option value="intense">Intensa</option>
                     </select>
                   </label>
-                  <Button onClick={() => void command('start')} disabled={busy || !allReady || snapshot.lobby.mode !== 'impostore'}>
-                    <Play size={18} aria-hidden /> Avvia partita
+                  <Button onClick={() => void command('start')} disabled={busy || !allReady}>
+                    <Play size={18} aria-hidden /> Avvia {title(order[0])}
                   </Button>
-                  {snapshot.lobby.mode !== 'impostore' && <small>Modalità in sviluppo. Per ora puoi giocare a Impostore.</small>}
                   {!allReady && <small>Servono almeno 3 giocatori, tutti online e pronti.</small>}
                 </div>
               )}

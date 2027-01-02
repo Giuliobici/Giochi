@@ -143,6 +143,24 @@ try {
   assert.ok(result.players.every(p => p.points === (p.id === spy.id ? 0 : 1)))
   await cmd(host, 'again')
   await observe(host, s => s.lobby.status === 'waiting')
+  await cmd(host, 'configure', { mode: 'stima', rotation: 'stima,impostore', intensity: 'medium' })
+  await Promise.all(clients.map(c => cmd(c, 'ready', { ready: true })))
+  const second = await cmd(host, 'start')
+  assert.equal(second.lobby.roundNumber, 2)
+  assert.equal(second.panel.source, undefined)
+  for (const [i,c] of clients.entries()) {
+    const next = await cmd(c, 'play', { token: second.panel.token, value: String(100+i) })
+    if (i < 4) {
+      assert.deepEqual(next.panel.lines, {})
+      assert.equal(next.panel.source, undefined)
+    } else {
+      assert.equal(next.lobby.status, 'finished')
+      assert.equal(Object.keys(next.panel.lines).length, 5)
+    }
+  }
+  const rotated = await cmd(host, 'again')
+  assert.equal(rotated.lobby.rotation, 'impostore,stima')
+  assert.equal(rotated.lobby.code, second.lobby.code)
   await cmd(host, 'leave')
   await waitFor(() => guests.some(g => g.latest?.players.length === 4 && own(g.latest).host), 'host handoff')
   for (const guest of guests) await cmd(guest, 'leave')

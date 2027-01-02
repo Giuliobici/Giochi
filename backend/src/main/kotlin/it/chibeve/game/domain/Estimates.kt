@@ -1,0 +1,43 @@
+package it.chibeve.game.domain
+
+import it.chibeve.lobby.domain.Mode
+import java.util.UUID
+import kotlin.math.abs
+
+internal object Estimates : Numbers(Mode.STIMA)
+
+internal open class Numbers(
+    override val id: Mode,
+) : PartyMode {
+    override fun panel(
+        round: Party,
+        player: UUID,
+    ): Panel =
+        with(round) {
+            if (finished) {
+                Panel(card[0], card[1] + " " + card[2], lines = answers, source = card[3])
+            } else {
+                Panel(card[0], "${answers.size}/${players.size} risposte · ${card[2]}", input = if (player in answers)null else "number")
+            }
+        }
+
+    override fun play(
+        round: Party,
+        player: UUID,
+        value: String,
+    ): Party =
+        with(round) {
+            valid(player !in answers && value.matches(Regex("[0-9]{1,10}")))
+            val updated = copy(answers = answers + (player to value))
+            if (updated.answers.size == players.size) timeout(updated) else updated
+        }
+
+    override fun timeout(round: Party): Party =
+        with(round) {
+            if (answers.size < 2)return skipped()
+            val target = card[1].toLong()
+            val delta = answers.mapValues { abs(it.value.toLong() - target) }
+            val tolerance = if (card[2] == "anni")0.0 else target * 0.03
+            end(delta.filterValues { it > tolerance && it == delta.values.max() }.keys.toList())
+        }
+}

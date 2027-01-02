@@ -26,10 +26,26 @@ export type GameView = {
   guess?: string
 }
 
+export type Panel = {
+  prompt: string
+  hint: string
+  secret?: string
+  source?: string
+  token: string
+  input?: string
+  options: Record<string,string>
+  lines: Record<string,string>
+  penalties: string[]
+  finished: boolean
+}
+
 export type LobbySnapshot = {
+  panel?: Panel
   lobby: {
     code: string
     status: 'waiting' | 'playing' | 'finished'
+    rotation?: string
+    available?: string
     mode: string
     intensity: string
     version: number
@@ -81,6 +97,14 @@ export function decodeSnapshot(value: unknown): LobbySnapshot {
         typeof game.votesCast !== 'number' || typeof game.hasVoted !== 'boolean' ||
         (game.word !== undefined && typeof game.word !== 'string') ||
         (game.phase !== 'result' && game.role === 'impostor' && game.word !== undefined)) throw new Error('Manche non valida')
+  }
+  if (value.panel !== undefined) {
+    const p = value.panel
+    if (!record(p) || typeof p.prompt !== 'string' || typeof p.token !== 'string' ||
+      typeof p.finished !== 'boolean' || !record(p.options) || !record(p.lines) || !Array.isArray(p.penalties) ||
+      (p.source !== undefined && (typeof p.source !== 'string' || !p.source.startsWith('https://') || !p.finished))) {
+      throw new Error('Carta non valida')
+    }
   }
   return value as LobbySnapshot
 }
