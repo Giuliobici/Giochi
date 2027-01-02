@@ -1,0 +1,16 @@
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#ffc92b" />
+  <script>
+    // the theme and the visual style chosen on this device, before anything is
+    // drawn (appearance/infrastructure/theme.ts, appearance/infrastructure/visualStyle.ts); a style's typefaces come with it
+    try {
+      var d = document.documentElement, t = localStorage.getItem("chibeve-tema"), s = localStorage.getItem("chibeve-stile"), f = localStorage.getItem("chibeve-stile-font");
+      if (t === "light" || t === "dark") d.setAttribute("data-theme", t);
+      if (s && /^[a-z]+$/.test(s)) d.setAttribute("data-style", s);
+      if (s && f && f.indexOf("https://fonts.googleapis.com/css2?") === 0) { var l = document.createElement("link"); l.id = "style-fonts"; l.rel = "stylesheet"; l.href = f; document.head.appendChild(l); }
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="/src/styles.css" />

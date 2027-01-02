@@ -1,0 +1,48 @@
+/* ==========================================================================
+   VISUAL STYLES
+   ==========================================================================
+   A style is how the app is SHAPED — type, corners, borders, depth, density,
+   motion — and it is independent of the theme, which is only light or dark.
+   The style is `data-style` on <html> (appearance/infrastructure/visualStyle.ts, and the inline script in
+   every page's <head>); no attribute is «Festa», everything above.
+   What a style leaves unsaid it takes from segnaletica.css, not from Festa:
+   the base can change without moving the others.
+
+   How one is written, so the eleventh is easy:
+   1. one block of SHAPE tokens, on `:root[data-style=…]` and on its preview;
+   2. one block of PALETTE tokens, each colour given once as
+      light-dark(light, dark): the theme only sets `color-scheme`, so a style
+      never repeats itself per theme. It sits in @supports — a browser without
+      light-dark() keeps Segnaletica's colours under the style's shapes, which is
+      readable, where half-resolved colours would not be;
+   3. a few rules for what a token cannot say (a bevel, a glow, a scanline).
+   Components are never asked which style is on.                              */
+
+/* Festa's own palette, for its preview card only: on the page it comes from
+   the theme blocks of tokens.css. */
+@supports (color: light-dark(#000, #fff)) {
+  .style-preview[data-style="festa"] {
+    --asphalt: light-dark(#25153f, #f7f6ff);
+    --concrete: light-dark(#ffc92b, #0c0e1c);
+    --panel: light-dark(#ffffff, #1a1e32);
+    --panel-2: light-dark(#fff3cf, #23263e);
+    --line: light-dark(#25153f, #565d80);
+    --muted: light-dark(#57476f, #b3b5cf);
+    --autostrada: light-dark(#ff4a5c, #bbf75e);
+    --autostrada-ink: light-dark(#25153f, #10152a);
+    --autostrada-soft: light-dark(#ffd9dd, #33432a);
+    --sign: light-dark(#25153f, #1a1e32);
+    --segnale: light-dark(#ffe48a, #f3d16a);
+    --segnale-ink: light-dark(#25153f, #25153f);
+    --stop: light-dark(#ad122e, #ff98a7);
+    --stop-soft: light-dark(#ffe0e5, #472431);
+    --good: light-dark(#1d6b35, #7be29a);
+    --warn: light-dark(#8a4a00, #ffb669);
+    --link: light-dark(#25153f, #bbf75e);
+    --topbar-on-bg: light-dark(#25153f, #bbf75e);
+    --topbar-on-ink: light-dark(#ffc92b, #10152a);
+    --topbar-hover: light-dark(#ffffff66, #23263e);
+    --focus: light-dark(#25153f, #eeff81);
+    --text: var(--asphalt);
+  }
+}

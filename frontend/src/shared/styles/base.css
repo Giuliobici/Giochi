@@ -1,0 +1,44 @@
+* { box-sizing: border-box; }
+
+body {
+  font-family: var(--font);
+  background: var(--page-bg);
+  background-attachment: fixed;
+  color: var(--text);
+  margin: 0;
+  min-height: 100vh;
+  font-size: var(--font-size);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 16px 72px;
+}
+
+/* Headings are heavy and short: read at a glance. */
+h1, h2, h3 { font-family: var(--font-condensed); font-weight: var(--heading-weight); font-style: var(--heading-style); text-transform: var(--heading-transform); line-height: 1.05; letter-spacing: var(--heading-spacing); }
+h1 { font-size: var(--h1-size); margin: 0 0 4px; }
+h2 { font-size: 1.3rem; margin: 0 0 12px; }
+h3 { font-size: 1.05rem; margin: 0 0 8px; }
+p { margin: 0 0 10px; }
+a { color: var(--link); text-underline-offset: 3px; }
+
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.muted { color: var(--muted); }
+.small { font-size: 0.875rem; }
+.right { text-align: right; }
+.row { display: flex; align-items: center; gap: 10px; }
+.row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.spacer { flex: 1 1 auto; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.hidden { display: none !important; }
+.section-title { margin: 12px 0 0; font-size: 1.15rem; color: var(--muted); }
+
+/* a page that grows past the window must not shift sideways when its scrollbar appears */
+html { scrollbar-gutter: stable; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

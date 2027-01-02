@@ -1,0 +1,117 @@
+/* The tokens: every colour and every measure of the app, named once. Components
+   use the stylesheet's classes, and a page never picks a colour of its own.
+   (The order of the parts is src/styles.css.)
+
+   This is «Festa», the app's own look: ink outlines, flat colours, buttons one
+   wants to press. The names (asphalt, autostrada, segnale) are of the shell
+   this comes from: every look is written on them. */
+
+:root {
+  --asphalt: #25153f; --concrete: #ffc92b; --panel: #ffffff; --panel-2: #fff3cf; --line: #25153f; --muted: #57476f;
+  --autostrada: #ff4a5c; --autostrada-ink: #25153f; --autostrada-soft: #ffd9dd; --sign: #25153f;
+  --segnale: #ffe48a; --segnale-ink: #25153f; --stop: #ad122e; --stop-soft: #ffe0e5; --good: #1d6b35; --warn: #8a4a00;
+  --link: #25153f; --topbar-on-bg: #25153f; --topbar-on-ink: #ffc92b; --topbar-hover: #ffffff66; --focus: #25153f;
+  --mode-strength: 100%; color-scheme: light;
+  --text: var(--asphalt); --accent: var(--autostrada); --bad: var(--stop);
+  --reward: #bf2c60; --reward-ink: #ffffff;
+}
+
+/* One colour per game, the same in every look. How much of it a surface
+   takes is --mode-strength: all of it in Festa by day, a tint elsewhere,
+   where the ink on top is the look's own. */
+:root {
+  --mode-classico: #ffe48a; --mode-stima: #58c4f5; --mode-bomba: #ff8578; --mode-impostore: #b79bff; --mode-bugiardo: #ff9ecb; --mode-storia: #ff9f45; --mode-eta: #ffd4ad; --mode-copione: #a7eddb; --mode-bluff: #7de6bd; --mode-propenso: #f3adff; --mode-musica: #a0e2fd;
+  --glass-ink: #25153f; --glass-light: #ffffff; --glass-shadow: color-mix(in srgb, var(--text) 18%, transparent); --glass-stick: var(--text);
+  --glass-amber: #ff8a1f; --glass-amber-shade: #e06a00; --glass-coral: #ff4a5c; --glass-coral-shade: #d92b45; --glass-olive: #3aa655;
+  --glass-purple: #6f48e0; --glass-purple-shade: #5330ba; --glass-blue: #58c4f5; --glass-blue-shade: #2a9fd6;
+}
+[data-mode="classico"] { --mode-color: var(--mode-classico); }
+[data-mode="stima"] { --mode-color: var(--mode-stima); }
+[data-mode="bomba"] { --mode-color: var(--mode-bomba); }
+[data-mode="impostore"] { --mode-color: var(--mode-impostore); }
+[data-mode="bugiardo"] { --mode-color: var(--mode-bugiardo); }
+[data-mode="storia"] { --mode-color: var(--mode-storia); }
+[data-mode="eta"] { --mode-color: var(--mode-eta); }
+[data-mode="copione"] { --mode-color: var(--mode-copione); }
+[data-mode="bluff"] { --mode-color: var(--mode-bluff); }
+[data-mode="propenso"] { --mode-color: var(--mode-propenso); }
+[data-mode="musica"] { --mode-color: var(--mode-musica); }
+[data-mode] { --mode-surface: color-mix(in srgb, var(--mode-color) var(--mode-strength), var(--panel)); }
+
+/* Everything that is SHAPE and not colour. `.style-preview` is in the selector
+   so that a preview card of the Aspetto page starts again from these. */
+:root, .style-preview {
+  --h1-size: clamp(2.4rem, 7vw, 3.6rem);
+  --brand-mark: var(--text);
+  /* type */
+  --font: "Rubik Variable", system-ui, sans-serif;
+  --font-condensed: "Lilita One", "Rubik Variable", system-ui, sans-serif; /* headings and figures */
+  --font-size: 16px;
+  --heading-weight: 400;
+  --heading-transform: none;
+  --heading-spacing: normal;
+  --heading-style: normal;
+  --button-weight: 700;
+  --button-transform: none;
+  --button-spacing: normal;
+  --icon-stroke: 2;
+
+  /* corners */
+  --radius: 22px;
+  --radius-small: 14px;
+  --radius-button: var(--radius-small);
+  --radius-control: var(--radius-small);
+  --radius-switch: 999px;
+
+  /* borders */
+  --border-w: 2px;
+  --divider-w: 2px;
+  --accent-bar: var(--border-w);                    /* the coloured edge on a dialog and a game card */
+  --accent-bar-colour: var(--line);
+
+  /* depth */
+  --shadow-card: 0 5px 0 var(--line);
+  --shadow-button: 0 4px 0 var(--line);
+  --shadow-raised: 0 18px 40px rgba(0, 0, 0, 0.25);
+  --surface-filter: none;                /* backdrop-filter of a surface (glass) */
+
+  /* density */
+  --pad-card: 18px;
+  --pad-button: 11px 18px;
+  --pad-button-small: 6px 11px;
+  --pad-control: 10px 12px;
+  --topbar-height: 64px;
+
+  /* motion */
+  --speed: 0.12s;
+  --ease: ease;
+
+  /* the page behind everything, and the bar across the top */
+  --page-bg: var(--concrete);
+  --topbar-bg: var(--concrete);
+  --topbar-ink: var(--text);
+  --topbar-ink-soft: var(--text);
+  --topbar-line: var(--line);
+  --topbar-edge: none;
+  --topbar-filter: none;
+
+}
+
+/* By night. Written twice because CSS cannot say "either": the theme chosen
+   (data-theme) or the device's own. */
+:root[data-theme="dark"] {
+  --asphalt: #f7f6ff; --concrete: #0c0e1c; --panel: #1a1e32; --panel-2: #23263e; --line: #565d80; --muted: #b3b5cf;
+  --autostrada: #bbf75e; --autostrada-ink: #10152a; --autostrada-soft: #33432a; --sign: #1a1e32;
+  --segnale: #f3d16a; --segnale-ink: #25153f; --stop: #ff98a7; --stop-soft: #472431; --good: #7be29a; --warn: #ffb669;
+  --link: #bbf75e; --topbar-on-bg: #bbf75e; --topbar-on-ink: #10152a; --topbar-hover: #23263e; --focus: #eeff81;
+  --mode-strength: 18%; color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+  --asphalt: #f7f6ff; --concrete: #0c0e1c; --panel: #1a1e32; --panel-2: #23263e; --line: #565d80; --muted: #b3b5cf;
+  --autostrada: #bbf75e; --autostrada-ink: #10152a; --autostrada-soft: #33432a; --sign: #1a1e32;
+  --segnale: #f3d16a; --segnale-ink: #25153f; --stop: #ff98a7; --stop-soft: #472431; --good: #7be29a; --warn: #ffb669;
+  --link: #bbf75e; --topbar-on-bg: #bbf75e; --topbar-on-ink: #10152a; --topbar-hover: #23263e; --focus: #eeff81;
+  --mode-strength: 18%; color-scheme: dark;
+  }
+}

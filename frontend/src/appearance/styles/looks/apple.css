@@ -1,0 +1,35 @@
+/* --------------------------------------------------------------- 2. Apple */
+:root[data-style="apple"], .style-preview[data-style="apple"] {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  --font-condensed: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  --heading-weight: 700; --heading-spacing: -0.022em; --button-weight: 500; --icon-stroke: 1.75;
+  --radius: 20px; --radius-small: 12px; --radius-button: 999px;
+  --accent-bar: 0px; --border-w: 1px; --divider-w: 0.5px;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 30px rgb(0 0 0 / 0.06);
+  --shadow-raised: 0 24px 70px rgb(0 0 0 / 0.28);
+  --pad-card: 22px; --pad-button: 10px 20px; --pad-button-small: 6px 14px; --pad-control: 11px 14px;
+  --speed: 0.25s; --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --topbar-bg: color-mix(in srgb, var(--panel) 72%, transparent); --topbar-filter: saturate(180%) blur(20px);
+  --topbar-ink: var(--text); --topbar-ink-soft: var(--muted); --topbar-hover: color-mix(in srgb, var(--text) 7%, transparent);
+  --topbar-on-bg: color-mix(in srgb, var(--text) 9%, transparent); --topbar-on-ink: var(--text);
+  --topbar-line: transparent; --topbar-edge: inset 0 -0.5px 0 var(--line);
+  --focus: color-mix(in srgb, var(--autostrada) 55%, transparent);
+}
+@supports (color: light-dark(#000, #fff)) {
+  :root[data-style="apple"], .style-preview[data-style="apple"] {
+    --asphalt: light-dark(#1d1d1f, #f5f5f7); --text: var(--asphalt);
+    --concrete: light-dark(#f5f5f7, #000000);
+    --panel: light-dark(#ffffff, #1c1c1e);
+    --panel-2: light-dark(#f2f2f7, #2c2c2e);
+    --line: light-dark(#e3e3e8, #38383a);
+    --muted: light-dark(#6e6e73, #98989d);
+    --autostrada: light-dark(#0071e3, #0a84ff); --autostrada-ink: #fff;
+    --autostrada-soft: light-dark(#e5f1ff, #0f2a47); --sign: var(--panel);
+    --segnale: #ffcc00; --segnale-ink: #3a2c00;
+    --stop: light-dark(#d70015, #ff453a); --stop-soft: light-dark(#ffe5e7, #3a1614);
+    --good: light-dark(#248a3d, #30d158); --warn: light-dark(#b25000, #ff9f0a);
+  }
+}
+[data-style="apple"] .card, [data-style="apple"] .tiles { border-color: transparent; }
+[data-style="apple"] button:active:not(:disabled), [data-style="apple"] a.button:active { transform: scale(0.97); }
+[data-style="apple"] dialog::backdrop { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }

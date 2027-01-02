@@ -1,0 +1,6 @@
+/* --- icons (lucide): sized by the text around them --- */
+
+.lucide { width: 1.1em; height: 1.1em; flex-shrink: 0; stroke-width: var(--icon-stroke); }
+.with-icon { display: inline-flex; align-items: center; gap: 0.4em; }
+h1.with-icon, p.with-icon { display: flex; }
+button .lucide, a.button .lucide { width: 1.05em; height: 1.05em; }

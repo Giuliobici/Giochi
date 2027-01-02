@@ -1,0 +1,33 @@
+/* The stylesheet of every page: this file is only the ORDER, and the cascade
+   is this list: the kit, then what each context draws, then the looks
+   (data-style), last because they restyle everything above. */
+@import "@fontsource/lilita-one/latin-400.css";
+@import "@fontsource-variable/rubik";
+@import "./shared/styles/tokens.css";
+@import "./shared/styles/base.css";
+@import "./shared/styles/surfaces.css";
+@import "./shared/styles/buttons.css";
+@import "./shared/styles/forms.css";
+@import "./catalogue/styles/catalogue.css";
+@import "./lobby/styles/lobby.css";
+@import "./lobby/styles/table.css";
+@import "./game/styles/game.css";
+@import "./shared/styles/tabs.css";
+@import "./shared/styles/empty.css";
+@import "./shared/styles/dialog.css";
+@import "./shared/styles/icons.css";
+@import "./app/styles/topbar.css";
+@import "./app/styles/news.css";
+@import "./identity/styles/account.css";
+@import "./identity/styles/login.css";
+@import "./shared/styles/toast.css";
+@import "./appearance/styles/theme-picker.css";
+@import "./appearance/styles/looks/_about.css";
+@import "./appearance/styles/looks/segnaletica.css";
+@import "./appearance/styles/looks/chess.css";
+@import "./appearance/styles/looks/saas.css";
+@import "./appearance/styles/looks/apple.css";
+@import "./appearance/styles/looks/linear.css";
+@import "./appearance/styles/looks/material.css";
+@import "./appearance/styles/looks/editorial.css";
+@import "./appearance/styles/aspetto.css";

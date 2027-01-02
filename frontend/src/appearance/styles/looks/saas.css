@@ -1,0 +1,31 @@
+/* ---------------------------------------------------------------- 1. SaaS */
+:root[data-style="saas"], .style-preview[data-style="saas"] {
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-condensed: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --heading-weight: 650; --heading-spacing: -0.02em;
+  --radius: 12px; --radius-small: 8px;
+  --accent-bar: var(--border-w); --accent-bar-colour: var(--line);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.05), 0 1px 1px rgb(0 0 0 / 0.03);
+  --shadow-button: 0 1px 2px rgb(0 0 0 / 0.08);
+  --shadow-raised: 0 16px 40px rgb(0 0 0 / 0.16), 0 2px 6px rgb(0 0 0 / 0.08);
+  --speed: 0.15s;
+  --topbar-bg: var(--panel); --topbar-ink: var(--text); --topbar-ink-soft: var(--muted);
+  --topbar-hover: var(--panel-2); --topbar-on-bg: var(--autostrada-soft); --topbar-on-ink: var(--autostrada);
+  --topbar-line: var(--line); --topbar-edge: inset 0 -1px 0 var(--line);
+  --focus: var(--autostrada);
+}
+@supports (color: light-dark(#000, #fff)) {
+  :root[data-style="saas"], .style-preview[data-style="saas"] {
+    --asphalt: light-dark(#18181b, #fafafa); --text: var(--asphalt);
+    --concrete: light-dark(#f7f7f8, #09090b);
+    --panel: light-dark(#ffffff, #121214);
+    --panel-2: light-dark(#f4f4f5, #1c1c1f);
+    --line: light-dark(#e4e4e7, #2a2a2e);
+    --muted: light-dark(#63636b, #a1a1aa);
+    --autostrada: light-dark(#4f46e5, #8b8cf8); --autostrada-ink: light-dark(#fff, #0b0b1a);
+    --autostrada-soft: light-dark(#eef2ff, #1e1b4b); --sign: var(--panel);
+    --segnale: #f5b301; --segnale-ink: #3a2c00;
+    --stop: light-dark(#dc2626, #f26d6d); --stop-soft: light-dark(#fee2e2, #3b1717);
+    --good: light-dark(#15803d, #4ade80); --warn: light-dark(#a16207, #eab308);
+  }
+}

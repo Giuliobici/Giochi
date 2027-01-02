@@ -1,0 +1,99 @@
+/* ---------------------------------------------------------- Segnaletica
+   The app as it was until 0.6: the green of the motorway signs, the yellow of
+   the road markings, the type of the plates (Barlow was drawn from them). It
+   came from gaszilla, and was the base every other look was written over.
+
+   It still is. The first selector is every look with a name, not only this
+   one: what a look does not say, it takes from HERE and not from the base of
+   today, so that a change to the base moves none of them. The looks that
+   follow say only what they change; this one changes nothing. */
+:root[data-style], .style-preview[data-style]:where(:not([data-style="festa"])) {
+  --h1-size: 2.1rem;
+  --brand-mark: var(--segnale);
+  /* type */
+  --font: "Barlow", system-ui, sans-serif;
+  --font-condensed: "Barlow Condensed", "Barlow", system-ui, sans-serif; /* headings and figures */
+  --font-size: 16px;
+  --heading-weight: 700;
+  --heading-transform: none;
+  --heading-spacing: 0.005em;
+  --heading-style: normal;
+  --button-weight: 600;
+  --button-transform: none;
+  --button-spacing: normal;
+  --icon-stroke: 2;
+
+  /* corners */
+  --radius: 8px;
+  --radius-small: 5px;
+  --radius-button: var(--radius-small);
+  --radius-control: var(--radius-small);
+  --radius-switch: 999px;
+
+  /* borders */
+  --border-w: 1px;
+  --divider-w: 1px;
+  --accent-bar: 6px;                     /* the coloured edge on a dialog and a game card */
+  --accent-bar-colour: var(--autostrada);
+
+  /* depth */
+  --shadow-card: none;
+  --shadow-button: none;
+  --shadow-raised: 0 18px 40px rgba(0, 0, 0, 0.25);
+  --surface-filter: none;                /* backdrop-filter of a surface (glass) */
+
+  /* density */
+  --pad-card: 18px;
+  --pad-button: 10px 16px;
+  --pad-button-small: 6px 11px;
+  --pad-control: 10px 12px;
+  --topbar-height: 52px;
+
+  /* motion */
+  --speed: 0.12s;
+  --ease: ease;
+
+  /* the page behind everything, and the bar across the top */
+  --page-bg: var(--concrete);
+  --topbar-bg: var(--sign);
+  --topbar-ink: #fff;
+  --topbar-ink-soft: rgba(255, 255, 255, 0.82);
+  --topbar-hover: rgba(255, 255, 255, 0.12);
+  --topbar-on-bg: #fff;                  /* the page you are on */
+  --topbar-on-ink: var(--sign);
+  --topbar-line: rgba(255, 255, 255, 0.45);
+  --topbar-edge: inset 0 -3px 0 rgba(255, 255, 255, 0.9);
+  --topbar-filter: none;
+  --focus: var(--segnale);
+  --link: var(--autostrada);
+}
+:root[data-style], .style-preview[data-style]:where(:not([data-style="festa"])) {
+  --asphalt: #22262a; --text: var(--asphalt);
+  --concrete: #e9ece8;
+  --panel: #ffffff;
+  --panel-2: #f4f6f3;
+  --line: #cfd5cf;
+  --muted: #5d6762;
+  --autostrada: #0a6b47; --autostrada-ink: #ffffff; --accent: var(--autostrada);
+  --sign: #0a6b47;                       /* a motorway sign is the same green at night */
+  --autostrada-soft: #e2efe8;
+  --segnale: #f2b705; --segnale-ink: #3a2c00;
+  --stop: #c4312b; --stop-soft: #f8e3e1; --bad: var(--stop);
+  --good: #0a6b47; --warn: #a86b00;
+}
+@supports (color: light-dark(#000, #fff)) {
+  :root[data-style], .style-preview[data-style]:where(:not([data-style="festa"])) {
+    --asphalt: light-dark(#22262a, #e6e9e6);
+    --concrete: light-dark(#e9ece8, #181b1e);
+    --panel: light-dark(#ffffff, #22262a);
+    --panel-2: light-dark(#f4f6f3, #2a2f33);
+    --line: light-dark(#cfd5cf, #394045);
+    --muted: light-dark(#5d6762, #9aa49f);
+    --autostrada: light-dark(#0a6b47, #2f9c6c);
+    --autostrada-soft: light-dark(#e2efe8, #1f3a2e);
+    --stop: light-dark(#c4312b, #e2574f); --stop-soft: light-dark(#f8e3e1, #3d2322);
+    --good: light-dark(#0a6b47, #3fb07c); --warn: light-dark(#a86b00, #e0a42c);
+  }
+}
+/* under every look with a name, a game is a tint of its colour */
+:root[data-style] { --mode-strength: 24%; }

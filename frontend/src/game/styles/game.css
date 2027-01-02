@@ -1,0 +1,35 @@
+/* --- a hand being played --- */
+
+.hand { display: flex; flex-direction: column; gap: 16px; background: var(--mode-surface); }
+.hand p { margin: 0; }
+.hand h2 { margin: 0; }
+.hand form button { margin-top: 12px; }
+.hand label, .hand .muted, .hand .hint { color: inherit; }
+.hand-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.hand-head > .lucide { width: 28px; height: 28px; }
+.hand-head .muted { flex: 1 1 auto; }
+.sips { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; border-radius: 999px; background: var(--panel); border: var(--border-w) solid var(--line); }
+.sips > span { display: inline-flex; }
+.sips .lucide { width: 20px; height: 20px; color: var(--reward); }
+
+.prompt { display: grid; gap: 8px; padding: 26px 16px; text-align: center; background: var(--panel); border: var(--border-w) solid var(--line); border-radius: var(--radius); }
+.prompt strong { font-family: var(--font-condensed); font-weight: var(--heading-weight); font-size: 1.7rem; line-height: 1.15; overflow-wrap: anywhere; }
+
+button.secret { width: 100%; min-height: 168px; background: var(--sign); color: #fff; border-color: var(--line); border-radius: var(--radius); }
+.secret > span { display: grid; justify-items: center; gap: 8px; animation: turn 0.2s ease-out; }
+.secret strong { font-family: var(--font-condensed); font-weight: var(--heading-weight); font-size: 1.8rem; line-height: 1.1; overflow-wrap: anywhere; }
+.secret span { font-weight: 400; text-transform: none; letter-spacing: normal; }
+.secret small { display: inline-flex; align-items: center; gap: 6px; }
+.secret .secret-mark { width: 46px; height: 46px; }
+@keyframes turn { from { transform: rotateY(80deg); } }
+
+.answers { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.answers li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; padding: 9px 13px; background: var(--panel); border: var(--border-w) solid var(--line); border-radius: var(--radius-small); overflow-wrap: anywhere; }
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+button.pass { min-height: 120px; font-size: 1.4rem; }
+.result { display: grid; gap: 10px; }
+.clip { display: grid; gap: 8px; }
+.skip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.skip .hint { margin: 0; }
+.rule { display: flex; gap: 8px; margin: 0; padding: 9px 13px; background: var(--segnale); color: var(--segnale-ink); border-radius: var(--radius-small); }
+.rule .lucide { margin-top: 3px; }

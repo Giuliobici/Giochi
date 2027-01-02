@@ -1,0 +1,35 @@
+/* -------------------------------------------------------------- 4. Linear */
+:root[data-style="linear"], .style-preview[data-style="linear"] {
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-condensed: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-size: 14px; --heading-weight: 600; --heading-spacing: -0.015em; --button-weight: 500; --icon-stroke: 1.75;
+  --radius: 8px; --radius-small: 6px;
+  --accent-bar: var(--border-w); --accent-bar-colour: var(--line);
+  --shadow-button: none;
+  --shadow-raised: 0 0 0 1px var(--line), 0 12px 32px rgb(0 0 0 / 0.35);
+  --pad-card: 14px; --pad-button: 7px 12px; --pad-button-small: 4px 9px; --pad-control: 7px 10px;
+  --topbar-height: 44px;
+  --speed: 0.08s;
+  --topbar-bg: var(--concrete); --topbar-ink: var(--text); --topbar-ink-soft: var(--muted);
+  --topbar-hover: var(--panel-2); --topbar-on-bg: var(--panel-2); --topbar-on-ink: var(--text);
+  --topbar-line: var(--line); --topbar-edge: inset 0 -1px 0 var(--line);
+  --focus: var(--autostrada);
+}
+@supports (color: light-dark(#000, #fff)) {
+  :root[data-style="linear"], .style-preview[data-style="linear"] {
+    --asphalt: light-dark(#1b1b1f, #f7f8f8); --text: var(--asphalt);
+    --concrete: light-dark(#fbfbfb, #08090a);
+    --panel: light-dark(#ffffff, #0f1011);
+    --panel-2: light-dark(#f3f4f6, #191a1d);
+    --line: light-dark(#e5e5e8, #23252a);
+    --muted: light-dark(#62666d, #8a8f98);
+    --autostrada: light-dark(#5e6ad2, #7c7cff); --autostrada-ink: #fff;
+    --autostrada-soft: light-dark(#eceefb, #1c1d3a); --sign: var(--concrete);
+    --segnale: #f2c94c; --segnale-ink: #3a2c00;
+    --stop: light-dark(#d1344b, #eb5757); --stop-soft: light-dark(#fde8eb, #32161b);
+    --good: light-dark(#1f8a5b, #4cb782); --warn: light-dark(#9a6700, #f2c94c);
+  }
+}
+[data-style="linear"] :focus-visible { outline-width: 2px; outline-offset: 1px; }
+[data-style="linear"] input:focus, [data-style="linear"] select:focus, [data-style="linear"] textarea:focus { outline-width: 2px; border-color: var(--autostrada); }
+[data-style="linear"] .page { padding-top: 18px; }

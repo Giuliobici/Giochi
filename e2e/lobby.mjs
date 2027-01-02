@@ -101,7 +101,7 @@ try {
   await Promise.all(guests.slice(1).map(guest => cmd(guest, 'ready', { ready: true })))
   await observe(host, s => s.players.every(p => p.ready))
   await cmd(host, 'start')
-  const views = await Promise.all(clients.map(client => observe(client, s => s.game?.phase === 'clues')))
+  const views = await Promise.all(clients.map(client => observe(client, s => s.game?.phase === 'talk')))
   const spy = clients[views.findIndex(s => s.game.role === 'impostor')]
   assert.ok(spy)
   assert.equal(views.filter(s => s.game.role === 'impostor').length, 1)
@@ -111,7 +111,7 @@ try {
   // Restore the same room and individual view after closing and reopening a connection.
   spy.socket.close()
   connect(spy)
-  assert.equal((await observe(spy, s => s.game?.phase === 'clues')).game.role, 'impostor')
+  assert.equal((await observe(spy, s => s.game?.phase === 'talk')).game.role, 'impostor')
   if (process.env.RESTART_APP === '1') {
     for (const client of clients) client.socket.close()
     execFileSync('docker', ['compose', 'restart', 'app'], { stdio: 'inherit' })
@@ -122,22 +122,20 @@ try {
     }
     assert.ok(healthy, 'Application after restart')
     clients.forEach(connect)
-    await Promise.all(clients.map(client => observe(client, s => s.game?.phase === 'clues')))
+    await Promise.all(clients.map(client => observe(client, s => s.game?.phase === 'talk')))
     assert.equal(spy.latest.game.role, 'impostor')
     assert.ok(!('word' in spy.latest.game))
   }
-  let state = await observe(host, s => s.game?.phase === 'clues')
-  for (let turn = 0; turn < 10; turn++) {
-    const who = clients.find(c => c.id === state.game.turnPlayerId)
-    const clue = word === 'luce' ? 'idea' : 'luce'
-    await cmd(who, 'clue', { clue })
-    state = await observe(host, s => s.game.clues.length === turn + 1)
-  }
-  assert.equal(state.game.phase, 'vote')
+  // Aloud: nobody writes, and the vote opens when the last one is done.
+  await cmd(host, 'vote', { playerId: guests[0].id }, 409)
+  for (const client of clients) await cmd(client, 'talked')
+  assert.equal((await observe(host, s => s.game?.phase === 'vote')).lobby.sips, 4)
   await Promise.all(clients.map(client => cmd(client, 'vote', { playerId: client === spy ? clients.find(c => c !== spy).id : spy.id })))
   await observe(spy, s => s.game?.phase === 'guess')
-  const guessKey = randomUUID()
-  await Promise.all([cmd(spy, 'guess', { guess: word }, 200, guessKey), cmd(spy, 'guess', { guess: word }, 200, guessKey)])
+  await cmd(spy, 'judge', { correct: true }, 403)
+  const judge = clients.find(c => c !== spy)
+  const judgeKey = randomUUID()
+  await Promise.all([cmd(judge, 'judge', { correct: true }, 200, judgeKey), cmd(judge, 'judge', { correct: true }, 200, judgeKey)])
   const result = await observe(host, s => s.game?.phase === 'result')
   assert.equal(result.game.outcome, 'impostor')
   assert.equal(result.game.impostorId, spy.id)
@@ -166,6 +164,23 @@ try {
   await cmd(host, 'card', { text: 'A'.repeat(121) }, 400)
   const custom = await cmd(host, 'card', { text: '@ imita un gatto' })
   assert.equal(custom.lobby.cardCount, 1)
+  // A table: the host arranges it, everybody sees it, the turn goes to one's neighbour.
+  const seats = [guests[2], host, guests[0], guests[3], guests[1]].map(c => c.id)
+  await cmd(guests[0], 'seats', { order: seats.join(',') }, 403)
+  await cmd(host, 'seats', { order: seats.slice(1).join(',') }, 409)
+  await cmd(host, 'seats', { order: seats.join(',') })
+  await observe(guests[3], s => s.players.map(p => p.id).join() === seats.join())
+  // Three of five drop a hand, and nobody pays; a vote can be taken back.
+  await Promise.all(clients.map(c => cmd(c, 'ready', { ready: true })))
+  const before = (await cmd(host, 'start')).players.map(p => p.points)
+  await cmd(guests[0], 'skip')
+  assert.deepEqual((await cmd(guests[0], 'skip')).lobby.skip, { votes: 0, needed: 3, mine: false })
+  await cmd(guests[0], 'skip')
+  assert.deepEqual((await cmd(guests[1], 'skip')).lobby.skip, { votes: 2, needed: 3, mine: true })
+  const dropped = await cmd(host, 'skip')
+  assert.equal(dropped.lobby.status, 'finished')
+  assert.deepEqual(dropped.players.map(p => p.points), before)
+  await cmd(host, 'again')
   const queue = ['eta', 'bugiardo', 'storia', 'bluff', 'musica', 'propenso', 'copione', 'classico', 'bomba']
   await cmd(host, 'configure', { mode: queue[0], rotation: queue.join(','), intensity: 'intense' })
   const read = async c => (await request(room, c)).data.panel
@@ -182,8 +197,17 @@ try {
       const rejected = await cmd(host, 'play', { token: state.panel.token, value: '170' }, 400)
       assert.match(rejected.error, /da 0 a 120/)
     }
-    if (mode === 'eta' || mode === 'bugiardo' || mode === 'bluff') {
-      if (mode === 'bugiardo') assert.equal(new Set(panels.map(p => p.secret)).size, 2)
+    if (mode === 'bugiardo') {
+      assert.equal(new Set(panels.map(p => p.secret)).size, 2)
+      assert.ok(panels.every(p => !p.input))
+      for (const c of clients) await play(c, 'read')
+      await play(guests[1], 'open')
+      for (const c of clients) {
+        const panel = await read(c)
+        assert.ok(!panel.secret)
+        await play(c, Object.keys(panel.options)[0])
+      }
+    } else if (mode === 'eta' || mode === 'bluff') {
       for (const [i,c] of clients.entries()) {
         assert.deepEqual(state.panel.lines, {})
         assert.equal(state.panel.source, undefined)
@@ -239,6 +263,8 @@ try {
       assert.ok(panels.every(p => !('deadline' in p)))
       const holder = owner('pass')
       await play(holder, 'pass')
+      const next = seats[(seats.indexOf(holder.id) + 1) % seats.length]
+      assert.ok((await read(clients.find(c => c.id === next))).options.pass)
       assert.ok(!(await read(holder)).options.pass)
       state = await observe(host, s => s.lobby.mode === 'bomba' && s.panel?.finished, 35000)
     }
