@@ -1,8 +1,8 @@
 package it.chibeve.lobby.application
 
 import it.chibeve.game.domain.GameCommand
-import it.chibeve.game.domain.ImpostorRound
-import it.chibeve.game.domain.RoundView
+import it.chibeve.game.domain.Projection
+import it.chibeve.game.domain.Round
 import it.chibeve.lobby.domain.Lobby
 import it.chibeve.lobby.domain.LobbyChange
 import it.chibeve.lobby.domain.LobbyCommand
@@ -16,7 +16,7 @@ import java.util.UUID
 internal data class LobbyView(
     val lobby: Lobby,
     val actor: Actor,
-    val game: RoundView?,
+    val game: Projection?,
 )
 
 internal data class LobbyResult(
@@ -88,12 +88,20 @@ internal class LobbyService(
             lobbies.changed(id)
             lobby = lobbies.load(id)
         }
+        if (round != null && !round.finished && lobby.status == it.chibeve.lobby.domain.LobbyStatus.PLAYING) {
+            val next = round.tick(System.currentTimeMillis())
+            if (next != round) {
+                finish(id, next)
+                lobbies.changed(id)
+                lobby = lobbies.load(id)
+            }
+        }
         return lobby
     }
 
     private fun LobbyTransaction.finish(
         id: UUID,
-        round: ImpostorRound,
+        round: Round,
     ) {
         games.save(id, round)
         if (round.finished) lobbies.completeRound(id, round.losers())
@@ -196,7 +204,7 @@ internal class LobbyService(
                     is Action.Room -> {
                         val change = lobby.decide(actor.playerId, action.command)
                         when (change) {
-                            LobbyChange.Start -> games.create(id, ImpostorRound.create(lobby.players.map { it.id }))
+                            LobbyChange.Start -> games.create(id, games.deal(lobby))
                             LobbyChange.Again -> games.delete(id)
                             else -> Unit
                         }

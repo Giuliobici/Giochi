@@ -303,7 +303,7 @@ class DatabaseTest {
                         assertEquals(1, it.executeUpdate())
                     }
                 }
-                assertEquals(1, migrate(pool).migrationsExecuted)
+                assertTrue(migrate(pool).migrationsExecuted >= 2)
                 val auth = Auth(pool)
                 val restored = auth.session(originalSession, "192.0.2.3")
                 assertEquals("legacy@example.invalid", restored.body["username"])

@@ -1,7 +1,9 @@
 package it.chibeve.lobby
 
 import it.chibeve.game.domain.GameCommand
+import it.chibeve.game.domain.Panel
 import it.chibeve.game.domain.RoundView
+import it.chibeve.game.domain.modules
 import it.chibeve.lobby.application.Action
 import it.chibeve.lobby.application.LobbyResult
 import it.chibeve.lobby.application.LobbyService
@@ -45,7 +47,23 @@ internal fun parseCommand(
         "configure" -> {
             val mode = Mode.entries.find { it.name.lowercase() == text("mode") } ?: invalid("Modalità non valida.")
             val intensity = Intensity.entries.find { it.name.lowercase() == text("intensity") } ?: invalid("Intensità non valida.")
-            Action.Room(LobbyCommand.Configure(LobbySettings(mode, intensity)))
+            val rotation =
+                if ("rotation" in
+                    fields
+                ) {
+                    text("rotation").split(",").map { name ->
+                        Mode.entries.find { it.name.lowercase() == name }
+                            ?: invalid("Modalità sconosciuta.")
+                    }
+                } else {
+                    listOf(mode)
+                }
+            if (rotation.first() != mode || rotation.distinct() != rotation ||
+                rotation.any { it != Mode.IMPOSTORE && it !in modules }
+            ) {
+                invalid("Selezione non valida.")
+            }
+            Action.Room(LobbyCommand.Configure(LobbySettings(mode, intensity, rotation)))
         }
         "transfer" -> Action.Room(LobbyCommand.Transfer(target()))
         "remove" -> Action.Room(LobbyCommand.RemoveOffline(target()))
@@ -55,6 +73,7 @@ internal fun parseCommand(
         "clue" -> Action.Game(GameCommand.Clue(text("clue")))
         "vote" -> Action.Game(GameCommand.Vote(target()))
         "guess" -> Action.Game(GameCommand.Guess(text("guess")))
+        "play" -> Action.Game(GameCommand.Play(text("value"), text("token")))
         "skip" -> Action.Game(GameCommand.Skip)
         else -> throw RuleViolation(Failure.NOT_FOUND, "Comando non riconosciuto.")
     }
@@ -132,6 +151,8 @@ internal val LobbyResult.body: String
                                 lobby.settings.intensity.name
                                     .lowercase(),
                             )
+                            put("rotation", lobby.settings.rotation.joinToString(",") { it.name.lowercase() })
+                            put("available", (listOf(Mode.IMPOSTORE) + modules.keys).joinToString(",") { it.name.lowercase() })
                             put("version", lobby.version)
                             put("hostPlayerId", lobby.hostId.toString())
                             put("roundNumber", lobby.roundNumber)
@@ -157,8 +178,27 @@ internal val LobbyResult.body: String
                             }
                         },
                     )
-                    view.game?.let { put("game", it.json()) }
+                    view.game?.let {
+                        when (it) {
+                            is RoundView -> put("game", it.json())
+                            is Panel -> put("panel", it.json())
+                        }
+                    }
                 }
             }
         }.toString()
+    }
+
+private fun Panel.json() =
+    buildJsonObject {
+        put("prompt", prompt)
+        put("hint", hint)
+        put("token", token)
+        put("finished", finished)
+        secret?.let { put("secret", it) }
+        source?.let { put("source", it) }
+        input?.let { put("input", it) }
+        put("options", buildJsonObject { options.forEach { (key, value) -> put(key, value) } })
+        put("lines", buildJsonObject { lines.forEach { (id, value) -> put(id.toString(), value) } })
+        put("penalties", buildJsonArray { penalties.forEach { add(JsonPrimitive(it.toString())) } })
     }

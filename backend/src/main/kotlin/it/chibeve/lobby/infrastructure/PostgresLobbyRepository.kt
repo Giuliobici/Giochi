@@ -46,13 +46,20 @@ internal class PostgresLobbyRepository(
                     }
                 }
         return requireNotNull(
-            c.one("SELECT code, host_player_id, status, mode, intensity, version, round_number FROM lobbies WHERE id=?", id) {
+            c.one("SELECT code, host_player_id, status, mode, intensity, version, round_number, rotation FROM lobbies WHERE id=?", id) {
                 Lobby(
                     id,
                     it.getString(1),
                     it.getObject(2, UUID::class.java),
                     LobbyStatus.valueOf(it.getString(3).uppercase()),
-                    LobbySettings(Mode.valueOf(it.getString(4).uppercase()), Intensity.valueOf(it.getString(5).uppercase())),
+                    LobbySettings(
+                        Mode.valueOf(it.getString(4).uppercase()),
+                        Intensity.valueOf(it.getString(5).uppercase()),
+                        (
+                            it.getString(8)
+                                ?: it.getString(4)
+                        ).split(",").map { name -> Mode.valueOf(name.uppercase()) },
+                    ),
                     it.getLong(6),
                     it.getInt(7),
                     members,
@@ -138,11 +145,12 @@ internal class PostgresLobbyRepository(
                 )
             is LobbyChange.Configure ->
                 c.execute(
-                    "UPDATE lobbies SET mode=?, intensity=? WHERE id=?",
+                    "UPDATE lobbies SET mode=?, intensity=?, rotation=? WHERE id=?",
                     change.settings.mode.name
                         .lowercase(),
                     change.settings.intensity.name
                         .lowercase(),
+                    change.settings.rotation.joinToString(",") { it.name.lowercase() },
                     id,
                 )
             is LobbyChange.Transfer -> c.execute("UPDATE lobbies SET host_player_id=? WHERE id=?", change.target, id)
@@ -153,7 +161,16 @@ internal class PostgresLobbyRepository(
             LobbyChange.Close -> c.execute("DELETE FROM lobbies WHERE id=?", id)
             LobbyChange.Start -> c.execute("UPDATE lobbies SET status='playing', round_number=round_number+1 WHERE id=?", id)
             LobbyChange.Again -> {
-                c.execute("UPDATE lobbies SET status='waiting' WHERE id=?", id)
+                val order = load(id).settings.rotation
+                val rotated = order.drop(1) + order.first()
+                c.execute(
+                    "UPDATE lobbies SET status='waiting',mode=?,rotation=? WHERE id=?",
+                    rotated.first().name.lowercase(),
+                    rotated.joinToString(",") {
+                        it.name.lowercase()
+                    },
+                    id,
+                )
                 c.execute("UPDATE lobby_players SET is_ready=false WHERE lobby_id=?", id)
             }
         }

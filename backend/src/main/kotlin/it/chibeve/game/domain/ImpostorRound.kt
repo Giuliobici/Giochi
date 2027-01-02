@@ -24,6 +24,11 @@ internal sealed interface GameCommand {
         val word: String,
     ) : GameCommand
 
+    data class Play(
+        val value: String,
+        val token: String,
+    ) : GameCommand
+
     data object Skip : GameCommand
 }
 
@@ -44,10 +49,10 @@ internal data class RoundView(
     val outcome: RoundOutcome?,
     val impostorId: UUID?,
     val guess: String?,
-)
+) : Projection
 
 internal data class ImpostorRound(
-    val players: List<UUID>,
+    override val players: List<UUID>,
     val impostor: UUID,
     val word: String,
     val phase: RoundPhase = RoundPhase.CLUES,
@@ -55,11 +60,11 @@ internal data class ImpostorRound(
     val votes: Map<UUID, UUID> = emptyMap(),
     val outcome: RoundOutcome? = null,
     val guess: String? = null,
-) {
-    val finished get() = phase == RoundPhase.RESULT
+) : Round {
+    override val finished get() = phase == RoundPhase.RESULT
     private val currentPlayer get() = players[clues.size % players.size]
 
-    fun act(
+    override fun act(
         player: UUID,
         command: GameCommand,
     ): ImpostorRound {
@@ -112,13 +117,14 @@ internal data class ImpostorRound(
                     outcome = if (attempt.equals(word, ignoreCase = true)) RoundOutcome.IMPOSTOR else RoundOutcome.GROUP,
                 )
             }
+            is GameCommand.Play -> throw RuleViolation(Failure.INVALID, "Comando non valido.")
             GameCommand.Skip -> skipped()
         }
     }
 
-    fun skipped() = if (finished) this else copy(phase = RoundPhase.RESULT, outcome = RoundOutcome.SKIPPED)
+    override fun skipped() = if (finished) this else copy(phase = RoundPhase.RESULT, outcome = RoundOutcome.SKIPPED)
 
-    fun losers(): List<UUID> =
+    override fun losers(): List<UUID> =
         when (outcome) {
             RoundOutcome.IMPOSTOR -> players.filterNot { it == impostor }
             RoundOutcome.GROUP -> listOf(impostor)
@@ -126,7 +132,7 @@ internal data class ImpostorRound(
         }
 
     // The aggregate exposes an authorized read model, not its private state.
-    fun view(viewer: UUID): RoundView {
+    override fun view(viewer: UUID): RoundView {
         val own = viewer
         return RoundView(
             phase = phase,
@@ -145,36 +151,14 @@ internal data class ImpostorRound(
 
     companion object {
         private val random = SecureRandom()
-        private val words =
-            listOf(
-                "gelato",
-                "cinema",
-                "montagna",
-                "bicicletta",
-                "pinguino",
-                "pizza",
-                "biblioteca",
-                "arcobaleno",
-                "aeroporto",
-                "deserto",
-                "vulcano",
-                "orchestra",
-                "fragola",
-                "aquilone",
-                "ascensore",
-                "cactus",
-                "tartaruga",
-                "caffè",
-                "mercato",
-                "ombrello",
-                "castello",
-                "spiaggia",
-            )
 
-        fun create(players: List<UUID>): ImpostorRound {
+        fun create(
+            players: List<UUID>,
+            word: String,
+        ): ImpostorRound {
             require(players.size in 3..10)
             val order = players.shuffled(random)
-            return ImpostorRound(order, order[random.nextInt(order.size)], words[random.nextInt(words.size)])
+            return ImpostorRound(order, order[random.nextInt(order.size)], word)
         }
     }
 }

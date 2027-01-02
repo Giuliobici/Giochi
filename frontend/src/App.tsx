@@ -68,7 +68,7 @@ export function App() {
           {selected ? <p>{selected.rules}</p> : (
             <>
               <p><strong>Riunite da 3 a 10 amici.</strong> Usate un telefono a testa oppure passatevi lo stesso telefono.</p>
-              <p><strong>Scegliete le modalità.</strong> Con più modalità accese escono mescolate. Chi gioca a punti vince se ne accumula meno.</p>
+              <p><strong>Scegliete le modalità.</strong> Le modalità si alternano in ordine di selezione. Chi gioca a punti vince se ne accumula meno.</p>
               <p><strong>Salta quando vuoi.</strong> Ogni 15 turni c’è una pausa acqua per tutti.</p>
             </>
           )}

@@ -13,6 +13,7 @@ internal enum class Intensity { SOFT, MEDIUM, INTENSE }
 internal data class LobbySettings(
     val mode: Mode,
     val intensity: Intensity,
+    val rotation: List<Mode> = listOf(mode),
 )
 
 internal data class Player(
@@ -180,7 +181,11 @@ internal data class Lobby(
                 if (players.size < MIN_PLAYERS || players.any { !it.ready || !it.online }) {
                     throw RuleViolation(Failure.CONFLICT, "Servono almeno tre giocatori e tutti devono essere online e pronti.")
                 }
-                if (settings.mode != Mode.IMPOSTORE) throw RuleViolation(Failure.CONFLICT, "Questa modalità non è ancora giocabile.")
+                if (settings.mode != Mode.IMPOSTORE &&
+                    settings.mode !in it.chibeve.game.domain.modules
+                ) {
+                    throw RuleViolation(Failure.CONFLICT, "Questa modalità non è ancora giocabile.")
+                }
                 LobbyChange.Start
             }
             LobbyCommand.Again -> {
