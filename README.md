@@ -2,7 +2,7 @@
 
 Party game in italiano per **3–10 amici**. Si gioca in tempo reale, ciascuno dal proprio telefono.
 
-**Stato del progetto** · Nove giochi multiplayer nella stessa lobby. Il gioco su un solo dispositivo resta in sviluppo.
+**Stato del progetto** · Nove giochi multiplayer nella stessa lobby. Prima di invitare gli amici, apri **Un solo telefono** e aggiungi i nomi per giocare a turno sullo stesso dispositivo. Servono un host autenticato e la connessione. In questo caso il codice viene chiuso agli ospiti e il server invia la carta dopo la conferma del passaggio. È una modalità di fiducia tra amici, chi tiene il dispositivo può dichiarare di essere il prossimo giocatore. Per Bomba il passaggio è immediato.
 
 ## Avvio in locale
 

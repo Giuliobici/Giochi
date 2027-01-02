@@ -45,6 +45,8 @@ export type LobbySnapshot = {
     code: string
     status: 'waiting' | 'playing' | 'finished'
     rotation?: string
+    shared?: boolean
+    passTo?: string
     cardCount?: number
     rules?: string[]
     available?: string

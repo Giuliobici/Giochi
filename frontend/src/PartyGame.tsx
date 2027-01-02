@@ -39,7 +39,7 @@ export function PartyGame({ snapshot: { lobby, players }, panel, busy, command }
       <li key={id}><b>{name(id)}</b><span>{line}</span></li>)}</ul>}
     {panel.finished ? <div className={s.result}>
       {panel.penalties.length > 0 && <p>+1 punto · {panel.penalties.map(name).join(', ')}</p>}
-      {self.alcohol && panel.penalties.includes(self.id) && <p>Se vuoi, un sorso. Puoi sempre passare.</p>}
+      {self.alcohol && (!lobby.shared || players.every(p => p.alcohol)) && panel.penalties.includes(self.id) && <p>Se vuoi, un sorso. Puoi sempre passare.</p>}
       <h4>Classifica · meno punti, meglio è</h4>
       {[...players].sort((a,b) => (a.points ?? 0) - (b.points ?? 0)).map(p =>
         <div className={s.playerHeading} key={p.id}><span>{p.name}</span><b>{p.points}</b></div>)}

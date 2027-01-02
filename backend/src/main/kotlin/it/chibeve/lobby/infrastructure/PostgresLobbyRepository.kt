@@ -24,7 +24,7 @@ internal class PostgresLobbyRepository(
         val members =
             c
                 .prepareStatement(
-                    """SELECT id, display_name, is_ready, alcohol_enabled, last_seen_at>now()-interval '45 seconds', points
+                    """SELECT id, display_name, is_ready OR local_seat, alcohol_enabled, local_seat OR last_seen_at>now()-interval '45 seconds', points
                 FROM lobby_players WHERE lobby_id=? ORDER BY joined_at, id""",
                 ).use {
                     it.setObject(1, id)
@@ -49,7 +49,7 @@ internal class PostgresLobbyRepository(
             c.one(
                 """SELECT code, host_player_id, status, mode, intensity, version, round_number, rotation,custom_cards,
  (SELECT string_agg(instruction || ' · ' || (ends-round_number+1),chr(10) ORDER BY started)
- FROM lobby_rules WHERE lobby_id=lobbies.id AND round_number BETWEEN started+1 AND ends)
+ FROM lobby_rules WHERE lobby_id=lobbies.id AND round_number BETWEEN started+1 AND ends),shared_phone, revealed_version=version
  FROM lobbies WHERE id=?""",
                 id,
             ) {
@@ -71,6 +71,8 @@ internal class PostgresLobbyRepository(
                     members,
                     it.getString(9).lines().filter(String::isNotBlank),
                     it.getString(10)?.lines().orEmpty(),
+                    it.getBoolean(11),
+                    it.getBoolean(12),
                 )
             },
         )
@@ -104,8 +106,8 @@ internal class PostgresLobbyRepository(
         player: NewMember,
     ) {
         c.execute(
-            """INSERT INTO lobby_players(id, lobby_id, account_id, guest_token_hash, csrf_token, display_name, alcohol_enabled)
-                VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO lobby_players(id, lobby_id, account_id, guest_token_hash, csrf_token, display_name, alcohol_enabled, local_seat)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
             player.id,
             id,
             player.accountId,
@@ -113,7 +115,9 @@ internal class PostgresLobbyRepository(
             player.guestCsrf,
             player.name,
             player.alcohol,
+            player.local,
         )
+        if (player.local)c.execute("UPDATE lobbies SET shared_phone=true WHERE id=?", id)
     }
 
     override fun touch(playerId: UUID) {
@@ -139,6 +143,7 @@ internal class PostgresLobbyRepository(
         change: LobbyChange,
     ) {
         when (change) {
+            LobbyChange.Reveal -> c.execute("UPDATE lobbies SET revealed_version=version+1 WHERE id=?", id)
             is LobbyChange.Card -> c.execute("UPDATE lobbies SET custom_cards=custom_cards||chr(10)||? WHERE id=?", change.text, id)
             is LobbyChange.Ready ->
                 c.execute(
