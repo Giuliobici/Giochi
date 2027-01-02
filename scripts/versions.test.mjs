@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mergedPulls, plan, version } from './versions.mjs'
+import { mergedPulls, plan, version, publishTags } from './versions.mjs'
 
 const pr = number => ({ number, merged_at: 'today', base: { ref: 'main' }, merge_commit_sha: 'commit' + number })
 const history = new Set(['commit1', 'commit2'])
@@ -28,4 +28,19 @@ test('recupera solo tag mancanti, esclude commit successivi e blocca conflitti',
 test('due PR integrate nello stesso commit ricevono tag distinti', () => {
   const tags = plan([pr(1), { ...pr(2), merge_commit_sha: 'commit1' }], new Map(), history)
   assert.deepEqual(tags.map(t => t.name), ['v0.1.0', 'v0.2.0'])
+})
+
+test('un vecchio workflow rifiutato non blocca tag indipendenti', () => {
+  const pending = plan([pr(1), pr(2)], new Map(), history)
+  const refs = []
+  const report = publishTags(pending, ref => {
+    refs.push(ref)
+    return refs.length === 1 ?
+      { status: 1, stdout: 'refusing to allow a GitHub App to create or update workflow', stderr: '' } :
+      { status: 0 }
+  })
+  assert.deepEqual(refs, ['commit2:refs/tags/v0.2.0', 'commit1:refs/tags/v0.1.0'])
+  assert.match(report[1], /non creato/)
+  assert.match(report[2], /commit1/)
+  assert.throws(() => publishTags(pending, () => ({ status: 1, stderr: 'network' })), /Push fallito/)
 })

@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 
 export function version(number) {
@@ -46,10 +46,25 @@ async function sync() {
   const names = git('tag', '--list', 'v0.*.0').split('\n').filter(n => /^v0\.\d+\.0$/.test(n))
   const tags = new Map(names.map(name => [name, git('rev-parse', name + '^{commit}')]))
   const pending = plan(pulls, tags, history)
-  if (pending.length) {
-    git('push', '--atomic', 'origin', ...pending.map(({ sha, name }) => sha + ':refs/tags/' + name))
+  const report = publishTags(pending, ref => spawnSync('git', ['push', '--porcelain', 'origin', ref], { encoding: 'utf8' }))
+  appendFileSync(GITHUB_STEP_SUMMARY, report.join('\n') + '\n')
+}
+
+export function publishTags(pending, push) {
+  const report = ['## Versioni']
+  for (const { name, sha } of [...pending].reverse()) {
+    const result = push(sha + ':refs/tags/' + name)
+    if (result.status === 0) {
+      report.push('- ' + name + ' · ' + sha)
+    } else if ((result.stdout + result.stderr).includes('refusing to allow a GitHub App to create or update workflow')) {
+      console.warn('::warning::GitHub ha rifiutato il tag ' + name + ' per una revisione dei workflow.')
+      report.push('- ' + name + ' · ' + sha + ' · tag non creato per permessi sui workflow')
+    } else {
+      throw Error('Push fallito per ' + name + '. Controllare i permessi e i tag esistenti.')
+    }
   }
-  appendFileSync(GITHUB_STEP_SUMMARY, 'Tag creati: ' + (pending.map(t => t.name).join(', ') || 'nessuno') + '\n')
+  if (!pending.length) report.push('Tag già aggiornati.')
+  return report
 }
 
 if (import.meta.main) {
