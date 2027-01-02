@@ -55,6 +55,24 @@ class ApplicationTest {
     }
 
     @Test
+    fun appliesNeonOptionsToTheDriverWithoutChangingTheEndpoint() {
+        val url = "postgresql://test:secret@db-pooler.example.org/game?sslmode=require&channel_binding=require"
+        val source = postgresSource(Config.read(mapOf("DATABASE_URL" to url)))
+        assertEquals("db-pooler.example.org", source.serverNames.single())
+        assertEquals(5432, source.portNumbers.single())
+        assertEquals("require", source.sslMode)
+        assertEquals("require", source.getProperty("channelBinding"))
+        assertEquals(15, source.connectTimeout)
+        for (key in listOf("connectTimeout", "connect_timeout")) {
+            val custom = url.replace("channel_binding", "channelBinding") + "&$key=20&ApplicationName=Chi%20beve"
+            val configured = postgresSource(Config.read(mapOf("DATABASE_URL" to custom)))
+            assertEquals(20, configured.connectTimeout)
+            assertEquals("require", configured.getProperty("channelBinding"))
+            assertEquals("Chi beve", configured.applicationName)
+        }
+    }
+
+    @Test
     fun databaseUrlSupportsDefaultPortAndIpv6() {
         val config = Config.read(mapOf("DATABASE_URL" to "postgresql://user:pass@[::1]/game"))
         val source = PGSimpleDataSource().apply { setURL(config.jdbcUrl) }
@@ -74,6 +92,11 @@ class ApplicationTest {
             "postgresql://db/game",
             "postgresql://user:@db/game",
             "postgresql://user:secret@db/game?password=other",
+            "postgresql://user:secret@db/game?channel_binding=require&channelBinding=disable",
+            "postgresql://user:secret@db/game?channel_binding=invalid",
+            "postgresql://user:secret@db/game?connect_timeout=10&connectTimeout=5",
+            "postgresql://user:secret@db/game?connectTimeout=-1",
+            "postgresql://user:secret@db/game?connectTimeout=not-a-number",
         )) {
             val failure =
                 assertThrows(IllegalArgumentException::class.java) {

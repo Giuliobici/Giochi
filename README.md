@@ -31,6 +31,16 @@ La porta predefinita è 5432. I caratteri riservati in username e password vanno
 
 In Compose, se `DATABASE_URL` è assente o vuoto, resta valida la configurazione locale `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` e `DB_PASSWORD`. Le credenziali del container PostgreSQL locale continuano a essere lette da `DB_NAME`, `DB_USER` e `DB_PASSWORD`.
 
+#### Neon
+
+In **Connect** disattiva **Connection pooling** e copia la stringa diretta. L'applicazione usa già HikariCP (massimo 5 connessioni) e Flyway esegue le migrazioni sulla stessa sorgente. [Neon consiglia una connessione diretta per le migrazioni](https://neon.com/docs/connect/connection-pooling). Su Render imposta la chiave `DATABASE_URL` con il solo URI su una riga, senza virgolette o prefisso `DATABASE_URL=`. Il Blueprint incluso usa invece il database interno di Render.
+
+```text
+postgresql://utente:password@host.example.org:5432/neondb?sslmode=require&channel_binding=require
+```
+
+Il backend traduce `channel_binding` e `connect_timeout` nei rispettivi parametri JDBC `channelBinding` e `connectTimeout`. Usa una sola forma per parametro. Il timeout TCP predefinito è 15 secondi e il limite complessivo per ogni login è 30 secondi, per consentire il risveglio del database. A regime l'attesa per una connessione libera nel pool resta di 2 secondi. Se il timeout persiste, controlla lo stato del compute, il DNS e l'accesso alla porta 5432 dall'ambiente del servizio. Non condividere la stringa nei log.
+
 ## Provare un account
 
 1. Apri **Account → Crea account**. Scegli un nome utente univoco di 3–24 caratteri (lettere, numeri, punti, trattini e underscore) e una password di almeno 15 caratteri.
