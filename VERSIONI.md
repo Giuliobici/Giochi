@@ -25,3 +25,22 @@ Ogni numero identifica la PR e il suo commit su main. I link ai commit permetton
 | v0.3.0 | [#3](https://github.com/Giuliobici/Giochi/pull/3) | [50f144f3](https://github.com/Giuliobici/Giochi/commit/50f144f302a6ee55bf80d8275e748327f9141137) |
 | v0.2.0 | [#2](https://github.com/Giuliobici/Giochi/pull/2) | [a7798805](https://github.com/Giuliobici/Giochi/commit/a77988051950266f817601f2df910d0cf8e3d71d) |
 | v0.1.0 | [#1](https://github.com/Giuliobici/Giochi/pull/1) | [d0fc0c70](https://github.com/Giuliobici/Giochi/commit/d0fc0c7049493daca6f3080fff593bc8bb5d7361) |
+
+## Ripristino dei tag storici
+
+GitHub ha rifiutato la creazione dei tag delle PR 1–5 e 18–20 perché quei commit contengono vecchie revisioni dei workflow. Il token automatico di Actions non ha il permesso richiesto. Il job ordinario separa solo le otto coppie esatte di tag e commit elencate in [historical-tags.json](scripts/historical-tags.json) e segnala nel riepilogo quelle ancora mancanti. I nuovi errori di pubblicazione bloccano il job.
+
+Per completare lo storico usa un clone completo con Node.js 24 e un account Git autorizzato alla pubblicazione di questi tag e alle modifiche dei workflow. Verifica che `origin` punti a Giuliobici/Giochi. Dalla radice del repository con questa versione dello script, esegui l’anteprima.
+
+```sh
+git fetch origin main
+node scripts/versions.mjs restore
+```
+
+Confronta l’elenco con la tabella e pubblica con il comando seguente.
+
+```sh
+node scripts/versions.mjs restore --apply
+```
+
+Il comando controlla che i commit siano nella storia di `origin/main`, pubblica soltanto i tag mancanti in un unico push atomico senza forzature e verifica il risultato su `origin`. Se un tag esistente indica un altro commit si ferma prima della pubblicazione. Si può ripetere senza duplicati. Non occorre aggiungere segreti ad Actions.

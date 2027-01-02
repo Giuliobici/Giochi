@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
+import historical from './historical-tags.json' with { type: 'json' }
 
 export function version(number) {
   if (!Number.isSafeInteger(number) || number < 1) throw Error('Numero di PR non valido')
@@ -43,33 +44,68 @@ async function sync() {
     return response.json()
   })
   const history = new Set(git('rev-list', 'HEAD').split('\n'))
-  const names = git('tag', '--list', 'v0.*.0').split('\n').filter(n => /^v0\.\d+\.0$/.test(n))
-  const tags = new Map(names.map(name => [name, git('rev-parse', name + '^{commit}')]))
+  const tags = remoteTags()
   const pending = plan(pulls, tags, history)
-  const report = publishTags(pending, ref => spawnSync('git', ['push', '--porcelain', 'origin', ref], { encoding: 'utf8' }))
+  const report = publishTags(pending, ref => spawnSync('git', ['push', '--no-follow-tags', '--porcelain', 'origin', ref], { encoding: 'utf8' }))
   appendFileSync(GITHUB_STEP_SUMMARY, report.join('\n') + '\n')
+}
+
+// Read the destination itself, including peeled annotated tags, even in a stale checkout.
+function remoteTags() {
+  const refs = git('ls-remote', '--tags', 'origin', 'refs/tags/v0.*').split('\n')
+  const tags = new Map()
+  for (const row of refs) {
+    const match = row.match(/^([a-f0-9]{40})\s+refs\/tags\/(v0\.\d+\.0)(\^\{\})?$/)
+    if (match && (match[3] || !tags.has(match[2]))) tags.set(match[2], match[1])
+  }
+  return tags
 }
 
 export function publishTags(pending, push) {
   const report = ['## Versioni']
+  const deferred = []
   for (const { name, sha } of [...pending].reverse()) {
-    const result = push(sha + ':refs/tags/' + name)
-    if (result.status === 0) {
-      report.push('- ' + name + ' · ' + sha)
-    } else if ((result.stdout + result.stderr).includes('refusing to allow a GitHub App to create or update workflow')) {
-      console.warn('::warning::GitHub ha rifiutato il tag ' + name + ' per una revisione dei workflow.')
-      report.push('- ' + name + ' · ' + sha + ' · tag non creato per permessi sui workflow')
-    } else {
-      throw Error('Push fallito per ' + name + '. Controllare i permessi e i tag esistenti.')
+    // Only the exact historical revisions rejected by GitHub need a maintainer.
+    if (historical[name] === sha) {
+      deferred.push(name)
+      continue
     }
+    const result = push(sha + ':refs/tags/' + name)
+    if (result.status !== 0) throw Error('Push fallito per ' + name + '. Controllare i permessi e i tag esistenti.')
+    report.push('- ' + name + ' · ' + sha)
+  }
+  if (deferred.length) {
+    report.push('', '### Tag storici da ripristinare', deferred.join(', '),
+      '', 'Da un clone autorizzato esegui `node scripts/versions.mjs restore` per vedere il piano. Istruzioni in VERSIONI.md.')
   }
   if (!pending.length) report.push('Tag già aggiornati.')
   return report
+}
+
+function restore(apply) {
+  const tags = remoteTags()
+  const history = new Set(git('rev-list', 'origin/main').split('\n'))
+  const pulls = Object.entries(historical).map(([name, sha]) => {
+    if (!/^v0\.[1-9]\d*\.0$/.test(name) || !/^[a-f0-9]{40}$/.test(sha) || !history.has(sha)) {
+      throw Error('Revisione storica non valida o assente da origin/main: ' + name + '. Esegui git fetch origin main.')
+    }
+    return { number: Number(name.split('.')[1]), merge_commit_sha: sha }
+  })
+  const pending = plan(pulls, tags, history)
+  if (!pending.length) return console.log('Tag storici già aggiornati.')
+  for (const { name, sha } of pending) console.log(name, sha)
+  if (!apply) return console.log('Anteprima. Usa restore --apply per pubblicare i tag mancanti.')
+  git('push', '--atomic', '--no-follow-tags', 'origin', ...pending.map(({ name, sha }) => sha + ':refs/tags/' + name))
+  const published = remoteTags()
+  if (plan(pulls, published, history).length) throw Error('Ripristino incompleto su origin.')
+  console.log('Tag storici verificati su origin.')
 }
 
 if (import.meta.main) {
   if (process.argv[2] === 'preview') {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, 'Versione prevista al merge: ' + version(Number(process.argv[3])) + '\n')
   } else if (process.argv[2] === 'sync') await sync()
-  else throw Error('Usa preview o sync')
+  else if (process.argv[2] === 'restore' && (process.argv.length === 3 ||
+    (process.argv.length === 4 && process.argv[3] === '--apply'))) restore(process.argv[3] === '--apply')
+  else throw Error('Usa preview, sync o restore [--apply]')
 }
