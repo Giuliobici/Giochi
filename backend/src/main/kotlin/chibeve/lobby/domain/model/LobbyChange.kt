@@ -43,9 +43,26 @@ internal sealed interface LobbyChange {
         val passed: Boolean,
     ) : LobbyChange
 
+    /**
+     * On a shared phone the host's row is the phone itself and cannot go: when
+     * the person it stood for leaves, it takes the place of another one.
+     */
+    data class TakeOver(
+        val host: UUID,
+        val seat: UUID,
+    ) : LobbyChange
+
+    data class Rename(
+        val playerId: UUID,
+        val name: String,
+    ) : LobbyChange
+
     data object Close : LobbyChange
 
     data object Start : LobbyChange
 
-    data object Again : LobbyChange
+    /** ready for another round, with these games in the queue */
+    data class Again(
+        val settings: LobbySettings,
+    ) : LobbyChange
 }

@@ -49,7 +49,7 @@ internal class PostgresLobbyRepository(
             c.one(
                 """SELECT code, host_player_id, status, mode, intensity, version, round_number, rotation,custom_cards,
  (SELECT string_agg(instruction || ' · ' || (ends-round_number+1),chr(10) ORDER BY started)
- FROM lobby_rules WHERE lobby_id=lobbies.id AND round_number BETWEEN started+1 AND ends),shared_phone, revealed_version=version, skip_votes
+ FROM lobby_rules WHERE lobby_id=lobbies.id AND round_number BETWEEN started+1 AND ends),shared_phone, revealed_version=version, skip_votes, random_order
  FROM lobbies WHERE id=?""",
                 id,
             ) {
@@ -65,6 +65,7 @@ internal class PostgresLobbyRepository(
                             it.getString(8)
                                 ?: it.getString(4)
                         ).split(",").map { name -> Mode.valueOf(name.uppercase()) },
+                        it.getBoolean(14),
                     ),
                     it.getLong(6),
                     it.getInt(7),
@@ -158,16 +159,7 @@ internal class PostgresLobbyRepository(
                     change.enabled,
                     change.playerId,
                 )
-            is LobbyChange.Configure ->
-                c.execute(
-                    "UPDATE lobbies SET mode=?, intensity=?, rotation=? WHERE id=?",
-                    change.settings.mode.name
-                        .lowercase(),
-                    change.settings.intensity.name
-                        .lowercase(),
-                    change.settings.rotation.joinToString(",") { it.name.lowercase() },
-                    id,
-                )
+            is LobbyChange.Configure -> configure(id, change.settings)
             is LobbyChange.Transfer -> c.execute("UPDATE lobbies SET host_player_id=? WHERE id=?", change.target, id)
             is LobbyChange.Remove -> {
                 c.execute("UPDATE lobbies SET host_player_id=? WHERE id=?", change.nextHost, id)
@@ -180,20 +172,38 @@ internal class PostgresLobbyRepository(
             is LobbyChange.Skip -> c.execute("UPDATE lobbies SET skip_votes=? WHERE id=?", change.votes.joinToString(","), id)
             LobbyChange.Close -> c.execute("DELETE FROM lobbies WHERE id=?", id)
             LobbyChange.Start -> c.execute("UPDATE lobbies SET status='playing', skip_votes='', round_number=round_number+1 WHERE id=?", id)
-            LobbyChange.Again -> {
-                val order = load(id).settings.rotation
-                val rotated = order.drop(1) + order.first()
-                c.execute(
-                    "UPDATE lobbies SET status='waiting',mode=?,rotation=? WHERE id=?",
-                    rotated.first().name.lowercase(),
-                    rotated.joinToString(",") {
-                        it.name.lowercase()
-                    },
-                    id,
-                )
+            is LobbyChange.Again -> {
+                configure(id, change.settings)
+                c.execute("UPDATE lobbies SET status='waiting' WHERE id=?", id)
                 c.execute("UPDATE lobby_players SET is_ready=false WHERE lobby_id=?", id)
             }
+            is LobbyChange.Rename -> c.execute("UPDATE lobby_players SET display_name=? WHERE id=? AND lobby_id=?", change.name, change.playerId, id)
+            is LobbyChange.TakeOver -> {
+                c.execute(
+                    """UPDATE lobby_players h SET display_name=s.display_name, points=s.points, seat=s.seat, alcohol_enabled=s.alcohol_enabled
+                    FROM lobby_players s WHERE h.id=? AND s.id=? AND h.lobby_id=? AND s.lobby_id=?""",
+                    change.host,
+                    change.seat,
+                    id,
+                    id,
+                )
+                c.execute("DELETE FROM lobby_players WHERE id=? AND lobby_id=?", change.seat, id)
+            }
         }
+    }
+
+    private fun configure(
+        id: UUID,
+        settings: LobbySettings,
+    ) {
+        c.execute(
+            "UPDATE lobbies SET mode=?, intensity=?, rotation=?, random_order=? WHERE id=?",
+            settings.mode.name.lowercase(),
+            settings.intensity.name.lowercase(),
+            settings.rotation.joinToString(",") { it.name.lowercase() },
+            settings.random,
+            id,
+        )
     }
 
     override fun completeRound(

@@ -14,16 +14,20 @@ export function Result({ room: { lobby, players }, penalties, busy, command }: {
     <div className="result">
       {penalties.length > 0 ? (
         <p>
-          <strong>{penalties.map((id) => nameOf(players, id)).join(", ")}</strong>: un punto {penalties.length > 1 ? "a testa " : ""}e {sips === 1 ? "un sorso" : `${sips} sorsi`}, di quello che vi va.
+          <strong>{penalties.map((id) => nameOf(players, id)).join(", ")}</strong>: un punto {penalties.length > 1 ? "a testa " : ""}e {sips === 1 ? "un sorso" : `${sips} sorsi`}, di quello che vi va. Si può sempre passare.
         </p>
       ) : null}
-      {self.alcohol && penalties.includes(self.id) ? <p className="hint">Puoi sempre passare.</p> : null}
       {lobby.roundNumber && lobby.roundNumber % WATER_EVERY === 0 ? <p className="with-icon"><Droplets aria-hidden /> Pausa acqua! Prendetevi un momento.</p> : null}
-      {next ? <p>Prossimo gioco: <strong>{next.title}</strong></p> : null}
-      {self.host ? (
+      {lobby.random && queue.length > 1 ? <p>Prossimo gioco: <strong>a sorpresa</strong></p> : next ? <p>Prossimo gioco: <strong>{next.title}</strong></p> : null}
+      {lobby.shared ? (
+        <>
+          <button type="button" className="wide" disabled={busy} onClick={() => command("next")}>Prossima manche <ArrowRight aria-hidden /></button>
+          <button type="button" className="ghost" disabled={busy} onClick={() => command("again")}>Cambia giocatori o giochi</button>
+        </>
+      ) : self.host ? (
         <button type="button" className="wide" disabled={busy} onClick={() => command("again")}>Prossima manche <ArrowRight aria-hidden /></button>
       ) : (
-        <p className="hint">In attesa dell’host.</p>
+        <p className="hint">In attesa dell’organizzatore.</p>
       )}
     </div>
   );

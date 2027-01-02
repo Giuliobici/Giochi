@@ -4,18 +4,20 @@ import { Hand } from "../../game/ui/Hand";
 import { invitedCode } from "../domain/invite";
 import { useRoom, type Connection } from "../infrastructure/useRoom";
 import { JoinForm } from "../ui/JoinForm";
+import { HostSetup } from "../ui/HostSetup";
 import { WaitingRoom } from "../ui/WaitingRoom";
 
 const LINE: Record<Connection, string> = {
-  live: "In diretta",
+  live: "",
   connecting: "Mi ricollego…",
   fallback: "Rete lenta, aggiorno ogni pochi secondi",
   offline: "Connessione assente, riprovo da solo…",
 };
 
 function RoomPage({ code }: { code: string }) {
-  const { room, connection, outside, busy, error, enter, command } = useRoom(code);
+  const { room, connection, outside, gone, busy, error, enter, command } = useRoom(code);
   const status = room?.lobby.status;
+  const host = room?.players.some((player) => player.self && player.host);
   useEffect(() => {
     // in braces: scrollTo answers with a promise in some browsers, and React
     // would take it for the effect's clean-up
@@ -23,15 +25,13 @@ function RoomPage({ code }: { code: string }) {
   }, [status]);
 
   return (
-    <main className="page room">
-      {outside ? <JoinForm code={code} onJoined={enter} /> : !room ? <p role="status">Apro la stanza…</p> : (
+    <main className="page room" data-setup={status === "waiting" || undefined}>
+      {outside ? <JoinForm code={code} gone={gone} onJoined={enter} /> : !room ? <p role="status">Apro la stanza…</p> : (
         <>
-          <div className="room-head">
-            <h1>Stanza {room.lobby.code}</h1>
-            <span className="room-line" data-line={connection} role="status">{LINE[connection]}</span>
-          </div>
+          {connection === "live" ? null : <p className="room-line" data-line={connection} role="status">{LINE[connection]}</p>}
           {error ? <p className="card error" role="alert">{error}</p> : null}
-          {room.lobby.status === "waiting" ? <WaitingRoom room={room} busy={busy} command={command} /> : <Hand room={room} busy={busy} command={command} />}
+          {room.lobby.status !== "waiting" ? <Hand room={room} busy={busy} command={command} />
+            : host ? <HostSetup room={room} busy={busy} command={command} /> : <WaitingRoom room={room} busy={busy} command={command} />}
         </>
       )}
     </main>

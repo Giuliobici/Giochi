@@ -2,7 +2,7 @@
 
 Party game in italiano per **3–10 amici**. Si gioca in tempo reale, ciascuno dal proprio telefono.
 
-**Stato del progetto** · Undici giochi multiplayer nella stessa lobby. Prima di invitare gli amici, apri **Un solo telefono** e aggiungi i nomi per giocare a turno sullo stesso dispositivo. Servono un host autenticato e la connessione. In questo caso il codice viene chiuso agli ospiti e il server invia la carta dopo la conferma del passaggio. È una modalità di fiducia tra amici, chi tiene il dispositivo può dichiarare di essere il prossimo giocatore. Per Bomba il passaggio è immediato.
+**Stato del progetto** · Undici giochi multiplayer nella stessa lobby. L’organizzatore ha un account e sceglie subito se giocare con **un solo telefono**, che passa di mano, o **ognuno con il suo**. Con un solo telefono la stanza è chiusa agli ospiti e il server invia la carta dopo la conferma del passaggio. È una modalità di fiducia tra amici: chi tiene il dispositivo può dichiarare di essere il prossimo giocatore. Per Bomba il passaggio è immediato.
 
 ## Avvio in locale
 
@@ -76,13 +76,14 @@ Ogni pagina è un file `frontend/*.html` con il suo punto di ingresso in `fronte
 
 ## Come si gioca online
 
-1. L’host accede al proprio account, crea una lobby e condivide il codice, il link o il QR.
-2. Gli amici entrano anche senza account, scelgono un nome e indicano quando sono pronti.
-3. L’host seleziona uno o più giochi. I numeri sui pulsanti indicano l’ordine. A fine manche l’host prepara la successiva, tutti si dichiarano nuovamente pronti e il gioco successivo passa in testa. La sequenza si ripete finché il gruppo vuole e si può modificare in attesa. Codice, punti e mazzi restano nella lobby.
-4. I giocatori sono disposti intorno a un tavolo. In attesa l’host li trascina dove sono seduti davvero: l’ordine vale per tutti, decide i turni e a chi si passa la Bomba. Chi entra dopo si siede in fondo.
+1. L’host accede, crea una stanza e risponde a una domanda per schermata: un telefono o tanti, chi gioca, quali giochi, in che ordine e con che intensità.
+2. Con **un solo telefono** i nomi restano sul dispositivo finché non si preme Inizia: parte una sola richiesta (`begin`) con nomi, giochi e avvio. La manche successiva parte subito. Con **più telefoni** gli amici entrano con codice, link o QR, scelgono un nome e si dicono pronti.
+3. I giochi si alternano nell’ordine in cui sono stati toccati, oppure **a caso**: mai lo stesso due volte di fila, se ce n’è più di uno. Codice, punti e mazzi restano nella stanza.
+4. I giocatori sono disposti intorno a un tavolo. In attesa l’host li trascina dove sono seduti davvero: lasciato su qualcuno, i due si scambiano; lasciato fra due persone, si siede lì. L’ordine vale per tutti, decide i turni e a chi si passa la Bomba. Chi entra dopo si siede in fondo.
 5. Ogni gioco mostra quanti sorsi costa perdere, da 1 a 5: dipende dal gioco e dall’intensità. Chi perde riceve sempre un solo punto e vince chi ne ha meno.
 6. Per saltare una manche serve la metà più uno di chi è online. Il voto si può ritirare. Con un solo telefono basta un tocco. Una manche saltata non vale punti.
-7. Ogni 15 manche compare un promemoria per una pausa acqua.
+7. In qualsiasi momento l’host può far uscire qualcuno toccando il suo nome, e chiunque può andarsene. La manche in corso si annulla senza punti e gli altri continuano.
+8. Ogni 15 manche compare un promemoria per una pausa acqua.
 
 Il link di invito contiene solamente il codice lobby. Il QR è generato sul dispositivo. Ricaricando la pagina o riaprendo il link sullo stesso browser, il cookie HttpOnly permette di recuperare la propria identità. Il codice non costituisce una credenziale per leggere gli snapshot degli altri.
 
@@ -90,12 +91,12 @@ Il link di invito contiene solamente il codice lobby. Il QR è generato sul disp
 
 - `GET /api/v1/lobbies/{code}` restituisce lo snapshot personale; `/{code}/events` invia snapshot WebSocket v1 con `{protocolVersion,type,version,data}`. La versione cresce con i cambiamenti di stato; la presenza può cambiare alla stessa versione.
 - I comandi sono POST JSON, verificano origine, CSRF e appartenenza e richiedono `Idempotency-Key` UUID. Una ricevuta conferma l'esecuzione; un replay restituisce lo snapshot corrente senza riapplicare l'azione. Il comando di uscita rimuove l'identità dalla lobby: un altro tentativo non produce alcun effetto. La creazione e il primo ingresso senza cookie non hanno ancora una chiave idempotente.
-- PostgreSQL serializza i comandi e gli accessi alla stessa lobby. Il server avvisa i socket dopo ogni comando confermato. Ogni socket legge la propria vista una volta e si risveglia alla prossima modifica, alla scadenza della fase o dopo 8 secondi di inattività. Il client usa ping/pong (15 secondi) e scade la presenza dopo 45 secondi. Il client usa un watchdog, backoff fino a 15 secondi e polling REST durante le interruzioni. Il ruolo host passa a un membro online dopo la scadenza della presenza; l'host può rimuovere giocatori offline dalla lobby in attesa.
+- PostgreSQL serializza i comandi e gli accessi alla stessa lobby. Il server avvisa i socket dopo ogni comando confermato. Ogni socket legge la propria vista una volta e si risveglia alla prossima modifica, alla scadenza della fase o dopo 8 secondi di inattività. Il client usa ping/pong (15 secondi) e scade la presenza dopo 45 secondi. Il client usa un watchdog, backoff fino a 15 secondi e polling REST durante le interruzioni. Il ruolo host passa a un membro online dopo la scadenza della presenza; l'host può rimuovere chiunque in ogni momento.
 - Le lobby scadono dopo 12 ore di inattività e vengono ripulite ogni minuto. Il motore salva una macchina a stati per lobby in JSONB, aggiorna i punteggi nella stessa transazione e proietta solo i dati pubblici e quelli personali autorizzati. Un'uscita a partita in corso annulla la manche senza punti.
 
 Il test `node e2e/lobby.mjs` usa uno stack Compose **temporaneo**, cinque connessioni WebSocket, join, trasferimento, ready, una manche completa, duplicati concorrenti e riconnessione. Con `RESTART_APP=1` riavvia anche il container app nel mezzo della partita; non eseguirlo contro servizi o database reali.
 
-Solo chi attiva la preferenza per le bevande alcoliche può vedere anche un suggerimento facoltativo sul proprio telefono. L’intensità accorcia la durata casuale di Bomba. Le altre nuove modalità hanno un limite di due minuti per fase. Il server controlla la scadenza a ogni lettura o comando, anche dopo un riavvio.
+L’intensità accorcia la durata casuale di Bomba. Le altre nuove modalità hanno un limite di due minuti per fase. Il server controlla la scadenza a ogni lettura o comando, anche dopo un riavvio.
 
 ## Le undici modalità
 

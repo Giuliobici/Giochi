@@ -50,6 +50,8 @@ export interface Room {
   mode: string;
   /** the games in turn, comma separated, the current one first */
   rotation?: string;
+  /** the next game is drawn, not the next in the queue */
+  random?: boolean;
   available?: string;
   intensity: string;
   version: number;

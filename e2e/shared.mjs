@@ -37,10 +37,16 @@ async function cmd(action, fields = {}, status = 200) {
   const res = await request(room + '/' + action, { ...host, body, key: randomUUID(), status })
   if (status === 200) state = res.data
 }
-for (const name of ['Tina', 'Luca', 'Bea', 'Gino']) await cmd('seat', { name, alcohol: false })
+const names = ['Marta', 'Tina', 'Luca', 'Bea', 'Gino']
+const plan = { intensity: 'medium', rotation: 'eta,impostore' }
+await cmd('begin', { ...plan, seats: names.slice(0, 2).map(name => ({ name })) }, 400)
+await cmd('begin', { ...plan, seats: ['Tina', 'tina', 'Bea'].map(name => ({ name })) }, 400)
+assert.equal(state.players.length, 1)
+// One request: the whole table, the games, and the first round.
+await cmd('begin', { ...plan, seats: names.map(name => ({ name })) })
+assert.equal(state.lobby.status, 'playing')
+assert.deepEqual(state.players.map(p => p.name), names)
 await request(room + '/join', { body: { name: 'Esterno', alcohol: false }, status: 409 })
-await cmd('configure', { mode: 'eta', intensity: 'medium', rotation: 'eta,impostore' })
-await cmd('start')
 const seats = new Set()
 for (let i=0; i<5; i++) {
   seats.add(state.lobby.passTo)
@@ -53,9 +59,8 @@ for (let i=0; i<5; i++) {
 }
 assert.equal(seats.size, 5)
 assert.equal(state.lobby.status, 'finished')
-await cmd('again')
-await cmd('ready', { ready: true })
-await cmd('start')
+await cmd('next')
+assert.equal(state.lobby.mode, 'impostore')
 assert.ok(state.lobby.passTo && !state.game)
 // Everybody sees their card, then votes, then somebody who is not the impostor judges.
 const people = state.players.map(p => p.id)
@@ -76,12 +81,28 @@ assert.ok(state.lobby.passTo && state.lobby.passTo !== spy)
 await cmd('reveal')
 await cmd('judge', { correct: false })
 assert.equal(state.game.outcome, 'group')
-await cmd('again')
-await cmd('ready', { ready: true })
-await cmd('start')
+await cmd('next')
 // One phone is one finger: a single tap drops the hand, card covered or not.
 await cmd('skip')
 assert.equal(state.lobby.status, 'finished')
+// Somebody goes, and so does whoever the phone belongs to: the hand is void, the points stay.
+await cmd('next')
+const points = Object.fromEntries(state.players.map(p => [p.name, p.points]))
+await cmd('remove', { playerId: state.players.find(p => p.name === 'Gino').id })
+assert.equal(state.lobby.status, 'finished')
+await cmd('next')
+await cmd('remove', { playerId: state.lobby.hostPlayerId })
+assert.equal(state.lobby.status, 'finished')
+assert.deepEqual(state.players.map(p => p.name).sort(), ['Bea', 'Luca', 'Tina'])
+for (const p of state.players) assert.equal(p.points, points[p.name])
+// Back to the names: one changed, one new, another order; who stays keeps the points.
+await cmd('again')
+const [a, b, c] = state.players
+await cmd('begin', { intensity: 'soft', rotation: 'stima,eta', random: true, seats: [{ id: c.id, name: c.name }, { name: 'Nina' }, { id: b.id, name: 'Lucrezia' }] })
+assert.deepEqual(state.players.map(p => p.name), [c.name, 'Nina', 'Lucrezia'])
+assert.equal(state.players[0].points, c.points)
+assert.equal(state.lobby.random, true)
+assert.ok(a)
 await cmd('leave')
 await request('/account', { ...host, method: 'DELETE', body: { password } })
 console.log('Shared phone, private handover, rotation, stale actions and closed room passed')

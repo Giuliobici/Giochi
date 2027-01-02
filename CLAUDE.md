@@ -56,8 +56,9 @@ frontend/        React + TypeScript, built by Vite into frontend/dist/
                  and rules of the games), ModeIcon, Glasses (the sips)
     lobby/       domain/ (the snapshot: types and decoder; seating = the
                  geometry of the table), infrastructure/useRoom (socket,
-                 polling when it is down, command queue), ui/RoundTable (the
-                 table everybody sees, before and during a hand), pages/stanza
+                 polling when it is down, command queue), ui/HostSetup (one
+                 question per screen; domain/setup holds the answers),
+                 ui/RoundTable (before and during a hand), pages/stanza
     game/        the hand being played: PanelHand (ten games), ImpostorHand
     appearance/  theme (data-theme) and look (data-style); Festa is the base
 db/migrations/   NNN_description.sql, applied in filename order at startup
@@ -159,18 +160,24 @@ Each of these is the kind of thing that gets "fixed" by mistake.
     (`Lobby.skipsNeeded`); on a shared phone one tap is enough. Nobody pays.
 12. **Impostore and Chi sta mentendo? are spoken.** No text field there: the
     phones deal the card, count who is done, and take the vote.
-13. **Ask for a permission, never for a kind of user.** `Permission.ACCOUNT`,
+13. **On one phone the setup stays on the phone.** Adding a name makes no
+    request: `begin` carries names, games and start together, and `next` goes
+    straight to the following hand. The host's row is one of the names: it
+    cannot be deleted, so it takes over another's (`LobbyChange.TakeOver`).
+14. **Before a hand nothing scrolls**, down to 390×664: one question per
+    screen, the button always in sight.
+15. **Ask for a permission, never for a kind of user.** `Permission.ACCOUNT`,
     not "is this a guest": the day a role appears, `Permission` changes and no
     route does.
-14. **Deck cards are addressed by their line.** `game_decks.used` remembers
+16. **Deck cards are addressed by their line.** `game_decks.used` remembers
     indexes into `resources/decks/<mode>.txt`: new cards go at the END of a
     file, and a card is never reordered or removed in place.
-15. **A round in progress must survive a deploy.** The JSONB keys of a round
+17. **A round in progress must survive a deploy.** The JSONB keys of a round
     are a stored format: add a key with a default, never rename one.
-16. **The database address comes from `DatabaseConfig`, and from nowhere
+18. **The database address comes from `DatabaseConfig`, and from nowhere
     else.** `DATABASE_URL` first (an invalid one stops the start: never a
     silent fall back), the discrete `DB_*` after; no credential in a log line.
-17. **A test that has not been seen failing is not a test.** When a rule
+19. **A test that has not been seen failing is not a test.** When a rule
     above gets a test, break the code on purpose and watch it go red.
 
 ## The pages

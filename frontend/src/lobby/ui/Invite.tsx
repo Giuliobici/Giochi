@@ -20,7 +20,7 @@ export function Invite({ code }: { code: string }) {
     <section className="card invite" aria-label="Invita">
       <QRCodeSVG value={roomUrl(code)} size={124} marginSize={2} title="QR di invito alla stanza" />
       <div>
-        <h2>Invita gli amici</h2>
+        <h2>Codice</h2>
         <p className="room-code">{code}</p>
         <div className="row-wrap">
           <button type="button" className="ghost small" onClick={() => copy(code, "Codice copiato.")}><Copy aria-hidden /> Codice</button>

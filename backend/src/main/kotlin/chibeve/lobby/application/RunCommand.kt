@@ -7,7 +7,9 @@ import chibeve.lobby.domain.model.Lobby
 import chibeve.lobby.domain.model.LobbyChange
 import chibeve.lobby.domain.model.LobbyCommand
 import chibeve.lobby.domain.model.LobbyStatus
+import chibeve.lobby.domain.model.LocalSeat
 import chibeve.lobby.domain.model.NewMember
+import chibeve.lobby.domain.port.LobbyTransaction
 import chibeve.lobby.domain.port.Secrets
 import chibeve.lobby.domain.rules.covered
 import chibeve.lobby.domain.rules.nextSeat
@@ -49,26 +51,24 @@ internal class RunCommand(
                         if (!lobby.covered) throw LobbyConflict("Carta già scoperta.")
                         lobbies.apply(id, LobbyChange.Reveal)
                     }
-                    is Action.Seat -> {
-                        if (lobby.hostId != actor.playerId || lobby.status != LobbyStatus.WAITING ||
-                            (!lobby.shared && lobby.players.size > 1)
-                        ) {
-                            throw LobbyForbidden("Aggiungi i partecipanti prima di condividere il codice.")
-                        }
-                        val name = Lobby.playerName(action.name)
-                        if (lobby.players.size >= Lobby.MAX_PLAYERS || lobby.players.any { it.name.equals(name, true) }) {
-                            throw LobbyConflict("Nome già usato o lobby piena.")
-                        }
-                        lobbies.join(
-                            id,
-                            NewMember(UUID.randomUUID(), name, action.alcohol, null, secrets.hash(secrets.secret()), secrets.secret(), local = true),
-                        )
+                    is Action.Begin -> {
+                        seat(id, lobby, actor.playerId, lobby.checkTable(actor.playerId, action.seats))
+                        lobbies.apply(id, lobbies.load(id).decide(actor.playerId, LobbyCommand.Configure(action.settings)))
+                        start(id, actor.playerId)
+                    }
+                    Action.Next -> {
+                        if (!lobby.shared) throw LobbyConflict("Ognuno deve prima dirsi pronto.")
+                        val again = lobby.decide(actor.playerId, LobbyCommand.Again)
+                        games.delete(id)
+                        lobbies.apply(id, again)
+                        // too few left: the lobby waits for more names
+                        if (lobby.players.size >= Lobby.MIN_PLAYERS) start(id, actor.playerId)
                     }
                     is Action.Room -> {
                         val change = lobby.decide(actor.playerId, action.command)
                         when (change) {
                             LobbyChange.Start -> games.create(id, games.deal(lobby))
-                            LobbyChange.Again -> games.delete(id)
+                            is LobbyChange.Again -> games.delete(id)
                             is LobbyChange.Skip ->
                                 if (change.passed) {
                                     finish(id, (state.round ?: throw LobbyConflict("Manche non trovata.")).skipped())
@@ -77,7 +77,7 @@ internal class RunCommand(
                         }
                         lobbies.apply(id, change)
                         if (change == LobbyChange.Close) return@inLobby LobbyOutcome(null, left = true)
-                        if (change is LobbyChange.Remove) repair(id)
+                        if (change is LobbyChange.Remove || change is LobbyChange.TakeOver) repair(id)
                         if (action.command == LobbyCommand.Leave) {
                             lobbies.changed(id)
                             return@inLobby LobbyOutcome(null, left = true)
@@ -96,4 +96,38 @@ internal class RunCommand(
                 view(id, actor)
             }
         }
+
+    private fun LobbyTransaction.start(
+        id: UUID,
+        host: UUID,
+    ) {
+        val lobby = lobbies.load(id)
+        val change = lobby.decide(host, LobbyCommand.Start)
+        games.create(id, games.deal(lobby))
+        lobbies.apply(id, change)
+    }
+
+    /** brings the rows to the names of a table that has been checked */
+    private fun LobbyTransaction.seat(
+        id: UUID,
+        lobby: Lobby,
+        host: UUID,
+        wanted: List<LocalSeat>,
+    ) {
+        val heir = wanted.first().id.takeIf { wanted.none { seat -> seat.id == host } }
+        if (heir != null) lobbies.apply(id, LobbyChange.TakeOver(host, heir))
+        val seats = wanted.map { if (heir != null && it.id == heir) it.copy(id = host) else it }
+        val kept = seats.mapNotNull { it.id }.toSet()
+        for (player in lobby.players) {
+            if (player.id !in kept && player.id != heir) lobbies.apply(id, LobbyChange.Remove(player.id, host))
+        }
+        val order =
+            seats.map { seat ->
+                seat.id?.also { lobbies.apply(id, LobbyChange.Rename(it, seat.name)) }
+                    ?: UUID.randomUUID().also {
+                        lobbies.join(id, NewMember(it, seat.name, false, null, secrets.hash(secrets.secret()), secrets.secret(), local = true))
+                    }
+            }
+        lobbies.apply(id, LobbyChange.Seats(order))
+    }
 }

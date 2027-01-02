@@ -26,7 +26,8 @@ internal class PlayerView(
             return PlayerView(
                 id = player.id.toString(),
                 name = player.name,
-                ready = player.ready,
+                // the host is ready by starting
+                ready = player.ready || player.id == view.lobby.hostId,
                 alcohol = player.alcohol,
                 online = player.online,
                 points = player.points,

@@ -272,8 +272,22 @@ try {
     assert.equal(state.lobby.code, code)
     await cmd(host, 'again')
   }
+  // In the middle of a hand: a guest goes, another is sent away, the evening goes on.
+  await Promise.all(clients.map(c => cmd(c, 'ready', { ready: true })))
+  const scores = (await cmd(host, 'start')).players
+  await cmd(guests[0], 'remove', { playerId: guests[1].id }, 403)
+  await cmd(host, 'remove', { playerId: guests[3].id })
+  let after = await observe(guests[0], s => s.players.length === 4 && s.lobby.status === 'finished')
+  for (const p of after.players) assert.equal(p.points, scores.find(q => q.id === p.id).points)
+  await request(room, { ...guests[3], status: 403 })
+  await cmd(host, 'again')
+  await Promise.all(clients.slice(0, 4).map(c => cmd(c, 'ready', { ready: true })))
+  await cmd(host, 'start')
+  await cmd(guests[2], 'leave')
+  after = await observe(host, s => s.players.length === 3 && s.lobby.status === 'finished')
+  guests.splice(2, 2)
   await cmd(host, 'leave')
-  await waitFor(() => guests.some(g => g.latest?.players.length === 4 && own(g.latest).host), 'host handoff')
+  await waitFor(() => guests.some(g => g.latest?.players.length === 2 && own(g.latest).host), 'host handoff')
   for (const guest of guests) await cmd(guest, 'leave')
   await request(room, { ...host, status: 404 })
   await request('/account', { ...host, method: 'DELETE', body: { password } })

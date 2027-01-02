@@ -23,7 +23,7 @@ internal sealed interface LobbyCommand {
         val target: UUID,
     ) : LobbyCommand
 
-    data class RemoveOffline(
+    data class Remove(
         val target: UUID,
     ) : LobbyCommand
 

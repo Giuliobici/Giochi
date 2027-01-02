@@ -1,5 +1,8 @@
 /* --- the round table: who is here, where they sit, how they are --- */
 
+.table-wrap { display: grid; gap: 4px; }
+/* before a hand the table gives way, so that the button under it stays in sight */
+.setup .table { width: min(100%, 45vh, 420px); width: min(100%, 45dvh, 420px); }
 .table { position: relative; width: min(100%, 460px); aspect-ratio: 1; margin: 0 auto; }
 .table-top {
   position: absolute; inset: 25%; border-radius: 50%;
@@ -12,7 +15,12 @@
 .table ul { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
 .table li { position: absolute; transform: translate(-50%, -50%); transition: left 0.22s ease, top 0.22s ease; }
 .table li[data-held] { transition: none; z-index: 2; }
-.table-hint { position: absolute; left: 0; right: 0; bottom: -18px; display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: 0.8rem; color: var(--muted); }
+.table-hint { min-height: 1.5em; display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: 0.875rem; color: var(--muted); text-align: center; }
+.table-hint[data-dragging] { color: var(--text); font-weight: 700; }
+/* the chair somebody is being moved from, and the gap they would squeeze into */
+.table li.chair { width: 46px; height: 46px; margin-top: -14px; border: 3px dashed var(--muted); border-radius: 50%; }
+.table li.gap { z-index: 1; display: grid; place-items: center; width: 34px; height: 34px; margin-top: -14px; border-radius: 50%; background: var(--autostrada); color: var(--autostrada-ink); border: 3px solid var(--line); transition: none; }
+.table-code { font-family: var(--font-condensed); letter-spacing: 0.06em; }
 
 button.seat {
   flex-direction: column; gap: 1px; width: 84px; padding: 0;
@@ -44,7 +52,7 @@ button.seat[data-movable] { touch-action: none; cursor: grab; }
 .seat[data-ready] .seat-state { background: var(--good); border-color: var(--good); color: var(--panel); }
 .seat[data-offline] { color: var(--muted); }
 .seat[data-offline] .seat-face { opacity: 0.6; border-style: dashed; }
-.seat[data-active] .seat-face, .seat[aria-pressed="true"] .seat-face { outline: 4px solid var(--autostrada); outline-offset: 2px; }
+.seat[data-active] .seat-face, .seat[data-target] .seat-face { outline: 4px solid var(--autostrada); outline-offset: 2px; }
 .seat-name { max-width: 100%; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .seat-points { font-size: 0.78rem; }
 .table[data-crowded] .seat { width: 70px; }

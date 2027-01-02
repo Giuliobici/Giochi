@@ -14,6 +14,19 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    id: "2027-01-02-passi",
+    date: "2027-01-02",
+    version: "0.28",
+    title: "Si parte in quattro passi",
+    items: [
+      "Una domanda alla volta: un telefono o tanti, chi gioca, a cosa, e via. Senza scorrere.",
+      "Con un solo telefono aggiungi i nomi uno dietro l’altro, senza attese. La manche successiva parte subito.",
+      "Al tavolo lasci un nome su un altro e si scambiano, lo lasci fra due e si siede lì. Gli altri restano fermi.",
+      "I giochi possono uscire nell’ordine in cui li scegli oppure a caso.",
+      "Anche a partita iniziata l’organizzatore può far uscire qualcuno, e chiunque può andarsene.",
+    ],
+  },
+  {
     id: "2027-01-02-tavolo",
     date: "2027-01-02",
     version: "0.27",

@@ -9,6 +9,8 @@ import chibeve.lobby.domain.error.LobbyInvalid
 import chibeve.lobby.domain.error.LobbyNotFound
 import chibeve.lobby.domain.model.LobbyCommand
 import chibeve.lobby.domain.model.LobbySettings
+import chibeve.lobby.domain.model.LocalSeat
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -39,33 +41,32 @@ internal object CommandParser {
         fun target(): UUID =
             runCatching { UUID.fromString(text("playerId")) }.getOrNull()
                 ?: invalid("Giocatore non valido.")
+
+        fun settings(): LobbySettings {
+            val modes =
+                text("rotation").split(",").map { name ->
+                    Mode.entries.find { it.name.lowercase() == name } ?: invalid("Modalità sconosciuta.")
+                }
+            val intensity = Intensity.entries.find { it.name.lowercase() == text("intensity") } ?: invalid("Intensità non valida.")
+            if (modes.distinct() != modes || modes.any { it != Mode.IMPOSTORE && it !in modules }) invalid("Selezione non valida.")
+            return LobbySettings(modes.first(), intensity, modes, random = "random" in fields && flag("random"))
+        }
+
+        fun seats(): List<LocalSeat> =
+            (fields["seats"] as? JsonArray ?: invalid("Giocatori non validi.")).map { seat ->
+                val name = ((seat as? JsonObject)?.get("name") as? JsonPrimitive)?.takeIf { it.isString }?.content ?: invalid("Giocatori non validi.")
+                LocalSeat((seat["id"] as? JsonPrimitive)?.contentOrNull?.let { runCatching { UUID.fromString(it) }.getOrNull() }, name)
+            }
         return when (action) {
-            "seat" -> Action.Seat(text("name"), flag("alcohol"))
+            "begin" -> Action.Begin(seats(), settings())
+            "next" -> Action.Next
             "reveal" -> Action.Reveal
             "card" -> Action.Room(LobbyCommand.Card(text("text")))
             "ready" -> Action.Room(LobbyCommand.Ready(flag("ready")))
             "alcohol" -> Action.Room(LobbyCommand.Alcohol(flag("enabled")))
-            "configure" -> {
-                val mode = Mode.entries.find { it.name.lowercase() == text("mode") } ?: invalid("Modalità non valida.")
-                val intensity = Intensity.entries.find { it.name.lowercase() == text("intensity") } ?: invalid("Intensità non valida.")
-                val rotation =
-                    if ("rotation" in fields) {
-                        text("rotation").split(",").map { name ->
-                            Mode.entries.find { it.name.lowercase() == name }
-                                ?: invalid("Modalità sconosciuta.")
-                        }
-                    } else {
-                        listOf(mode)
-                    }
-                if (rotation.first() != mode || rotation.distinct() != rotation ||
-                    rotation.any { it != Mode.IMPOSTORE && it !in modules }
-                ) {
-                    invalid("Selezione non valida.")
-                }
-                Action.Room(LobbyCommand.Configure(LobbySettings(mode, intensity, rotation)))
-            }
+            "configure" -> Action.Room(LobbyCommand.Configure(settings()))
             "transfer" -> Action.Room(LobbyCommand.Transfer(target()))
-            "remove" -> Action.Room(LobbyCommand.RemoveOffline(target()))
+            "remove" -> Action.Room(LobbyCommand.Remove(target()))
             "leave" -> Action.Room(LobbyCommand.Leave)
             "start" -> Action.Room(LobbyCommand.Start)
             "again" -> Action.Room(LobbyCommand.Again)
