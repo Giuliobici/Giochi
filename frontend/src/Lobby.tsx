@@ -176,6 +176,20 @@ export function Lobby() {
     }
   }
 
+  if (snapshot && snapshot.lobby.status !== 'waiting') {
+    return <section className={styles.panel} data-playing data-mode={snapshot.lobby.mode}>
+      <div className={styles.playerHeading}>
+        <small>{snapshot.lobby.code} · {self?.name}</small>
+        <small role="status">{connection === 'live' ? 'In diretta' : 'Sincronizzazione…'}</small>
+      </div>
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      {snapshot.game ? <ImpostorGame key={snapshot.lobby.roundNumber} game={snapshot.game}
+              players={snapshot.players} roundNumber={snapshot.lobby.roundNumber ?? 1} busy={busy} command={command} /> :
+              <p className={styles.started}>La manche non è disponibile.</p>}
+      <Button variant="subtle" disabled={busy} onClick={() => void leaveLobby()}>Lascia la lobby</Button>
+    </section>
+  }
+
   return (
     <section className={styles.panel} aria-labelledby="lobby-title">
       <div className={styles.heading}>
@@ -315,9 +329,7 @@ export function Lobby() {
               )}
             </>
           ) : (
-            snapshot.game ? <ImpostorGame key={snapshot.lobby.roundNumber} game={snapshot.game}
-              players={snapshot.players} roundNumber={snapshot.lobby.roundNumber ?? 1} busy={busy} command={command} /> :
-              <p className={styles.started}>La manche non è disponibile.</p>
+            null
           )}
           <Button variant="subtle" onClick={() => void leaveLobby()} disabled={busy}><DoorOpen size={18} aria-hidden /> Lascia la lobby</Button>
         </div>
