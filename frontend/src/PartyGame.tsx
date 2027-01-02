@@ -11,7 +11,7 @@ type Props = {
   snapshot: LobbySnapshot
   panel: Panel
   busy: boolean
-  command: (action: string, fields?: Record<string, unknown>) => Promise<void>
+  command: (action: string, fields?: Record<string, unknown>) => Promise<void | boolean>
 }
 
 export function PartyGame({ snapshot: { lobby, players }, panel, busy, command }: Props) {
@@ -48,11 +48,11 @@ export function PartyGame({ snapshot: { lobby, players }, panel, busy, command }
       {self.host ? <Button disabled={busy} onClick={() => void command('again')}>Prossima manche <ArrowRight /></Button> :
         <p>In attesa dell’host.</p>}
     </div> : <>
-      {panel.input && <form className={s.join} onSubmit={e => { e.preventDefault(); play(answer.trim()) }}>
-        <Field label={panel.input === 'number' ? 'La tua stima' : panel.input} maxLength={panel.input === 'number' ? 10 : 120}
-          inputMode={panel.input === 'number' ? 'numeric' : 'text'} autoComplete="off" required
-          pattern={panel.input === 'number' ? '[0-9]+' : undefined} value={answer} onChange={e => setAnswer(e.target.value)} />
-        <Button type="submit" disabled={busy || !answer.trim()}>Conferma <Check size={18}/></Button>
+      {panel.input && <form noValidate className={s.join} onSubmit={e => { e.preventDefault(); play(answer.trim()) }}>
+        <Field label={panel.input === 'number' ? 'La tua stima' : panel.input}
+          inputMode={panel.input === 'number' ? 'numeric' : 'text'} autoComplete="off"
+          value={answer} onChange={e => setAnswer(e.target.value)} />
+        <Button type="submit" disabled={busy}>Conferma <Check size={18}/></Button>
       </form>}
       {pass ? <Button className={s.pass} disabled={busy} onClick={() => play('pass')}>
         {label(pass)} <ArrowRight aria-hidden />

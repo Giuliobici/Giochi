@@ -93,7 +93,9 @@ internal fun Application.lobbyRoutes(
                     call.failure(403, "Origine non autorizzata.")
                     return@post
                 }
-                val code = call.code() ?: return@post call.failure(404, "Codice lobby non valido.")
+                val code =
+                    call.code()
+                        ?: return@post call.failure(404, "Il codice deve avere 6 caratteri. Controlla di averlo copiato per intero.")
                 val data = call.fields() ?: return@post
                 val name = (data["name"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
                 val alcohol = (data["alcohol"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
@@ -120,7 +122,8 @@ internal fun Application.lobbyRoutes(
                 call.reply(result)
             }
             get("/{code}") {
-                val code = call.code() ?: return@get call.failure(404, "Codice lobby non valido.")
+                val code =
+                    call.code() ?: return@get call.failure(404, "Il codice deve avere 6 caratteri. Controlla di averlo copiato per intero.")
                 call.reply(withContext(workers) { service.read(code, call.account(), call.guest(code)) })
             }
             webSocket("/{code}/events") {
@@ -163,7 +166,9 @@ internal fun Application.lobbyRoutes(
                     call.failure(403, "Origine non autorizzata.")
                     return@post
                 }
-                val code = call.code() ?: return@post call.failure(404, "Codice lobby non valido.")
+                val code =
+                    call.code()
+                        ?: return@post call.failure(404, "Il codice deve avere 6 caratteri. Controlla di averlo copiato per intero.")
                 val data = call.fields() ?: return@post
                 val commandId =
                     call.request.headers["Idempotency-Key"]

@@ -10,7 +10,7 @@ type Props = {
   roundNumber: number
   busy: boolean
   next?: string
-  command: (action: string, fields?: Record<string, unknown>) => Promise<void>
+  command: (action: string, fields?: Record<string, unknown>) => Promise<void | boolean>
 }
 
 export function ImpostorGame({ game, players, roundNumber, busy, command, next }: Props) {
@@ -23,10 +23,10 @@ export function ImpostorGame({ game, players, roundNumber, busy, command, next }
   function sendWord(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const value = word.trim()
-    if (!value) return
     const action = canGuess ? 'guess' : 'clue'
-    void command(action, { [action]: value })
-    setWord('')
+    void command(action, { [action]: value }).then(ok => {
+      if (ok) setWord(current => current.trim() === value ? '' : current)
+    })
   }
 
   return (
@@ -45,10 +45,10 @@ export function ImpostorGame({ game, players, roundNumber, busy, command, next }
         </ul>
       )}
       {((game.phase === 'clues' && ownTurn) || canGuess) && (
-        <form className={s.join} onSubmit={sendWord}>
+        <form noValidate className={s.join} onSubmit={sendWord}>
           <Field label={canGuess ? 'Qual è la parola segreta?' : 'Il tuo indizio (una parola)'} name="word"
-            value={word} onChange={event => setWord(event.target.value)} maxLength={30} autoComplete="off" required />
-          <Button type="submit" disabled={busy || !word.trim()}>{canGuess ? 'Indovina' : 'Invia indizio'}</Button>
+            value={word} onChange={event => setWord(event.target.value)} autoComplete="off" />
+          <Button type="submit" disabled={busy}>{canGuess ? 'Indovina' : 'Invia indizio'}</Button>
         </form>
       )}
       {game.phase === 'vote' && (

@@ -27,7 +27,8 @@ internal open class Numbers(
         value: String,
     ): Party =
         with(round) {
-            valid(player !in answers && value.matches(Regex("[0-9]{1,10}")))
+            valid(player !in answers, "Hai già inviato la tua stima.")
+            valid(value.matches(Regex("[0-9]{1,10}")), "Scrivi un numero intero positivo o zero, con al massimo 10 cifre.")
             val updated = copy(answers = answers + (player to value))
             if (updated.answers.size == players.size) timeout(updated) else updated
         }

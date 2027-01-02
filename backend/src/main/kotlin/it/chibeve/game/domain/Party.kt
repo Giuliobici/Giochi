@@ -65,8 +65,11 @@ internal val modules: Map<Mode, PartyMode> =
     }
 internal val dice = SecureRandom()
 
-internal fun valid(ok: Boolean) {
-    if (!ok) throw RuleViolation(Failure.INVALID, "Scelta non valida o turno già concluso.")
+internal fun valid(
+    ok: Boolean,
+    message: String = "Questa scelta non è più disponibile. Controlla il turno.",
+) {
+    if (!ok) throw RuleViolation(Failure.INVALID, message)
 }
 
 internal data class Party(
@@ -107,10 +110,15 @@ internal data class Party(
         command: GameCommand,
     ): Party {
         valid(!finished && player in players)
-        if (command == GameCommand.Skip)return skipped()
-        if (command !is GameCommand.Play || token != command.token) throw RuleViolation(Failure.CONFLICT, "La fase è cambiata.")
+        if (command == GameCommand.Skip) return skipped()
+        if (command !is GameCommand.Play ||
+            token != command.token
+        ) {
+            throw RuleViolation(Failure.CONFLICT, "Questa mossa era per il turno precedente. Controlla la nuova carta.")
+        }
         val value = command.value.trim()
-        valid(value.length in 1..120 && value.none { it.isISOControl() })
+        valid(value.isNotEmpty(), "Scrivi una risposta prima di confermare.")
+        valid(value.length <= 120 && value.none { it.isISOControl() }, "Usa una sola riga di massimo 120 caratteri.")
         return module.play(this, player, value)
     }
 }
