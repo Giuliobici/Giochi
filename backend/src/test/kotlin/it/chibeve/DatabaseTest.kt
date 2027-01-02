@@ -27,6 +27,7 @@ import org.junit.jupiter.api.MethodOrderer
 import org.junit.jupiter.api.Order
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestMethodOrder
+import org.postgresql.ds.PGSimpleDataSource
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder
 import org.testcontainers.postgresql.PostgreSQLContainer
 import java.sql.SQLException
@@ -36,10 +37,14 @@ import java.util.concurrent.Executors
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
 class DatabaseTest {
-    private fun withDatabase(block: (Config) -> Unit) {
+    private fun withDatabase(
+        authDelaySeconds: Int = 0,
+        block: (Config) -> Unit,
+    ) {
         val port = System.getenv("TEST_PG_PORT")
         if (port == null) {
             PostgreSQLContainer("postgres:17-alpine").use { pg ->
+                if (authDelaySeconds > 0) pg.withCommand("postgres", "-c", "pre_auth_delay=$authDelaySeconds")
                 pg.start()
                 block(
                     Config.read(
@@ -55,6 +60,16 @@ class DatabaseTest {
             block(Config.read(mapOf("DATABASE_URL" to "postgresql://demo:test-only@127.0.0.1:$port/postgres")))
         }
     }
+
+    @Test
+    fun coldStartAllowsSlowPostgresLoginAndKeepsShortPoolWaits() =
+        withDatabase(authDelaySeconds = 3) { config ->
+            openDatabase(config).use { pool ->
+                assertEquals(30, pool.unwrap(PGSimpleDataSource::class.java).loginTimeout)
+                assertEquals(2_000L, pool.connectionTimeout)
+                assertTrue(runBlocking { databaseReady(pool) })
+            }
+        }
 
     @Test
     fun concurrentLobbyJoinsNeverExceedTenPlayers() =

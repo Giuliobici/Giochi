@@ -68,14 +68,30 @@ internal class Config(
             val password = decode(credentials[1])
             if (user.isBlank() || password.isBlank()) invalid()
 
-            // Credentials belong in userinfo only; reject ambiguous JDBC credential overrides.
-            if (uri.rawQuery?.split("&")?.any { decode(it.substringBefore("=")).lowercase() in setOf("user", "password") } == true) {
-                invalid()
-            }
+            // Neon supplies libpq names. pgJDBC otherwise silently ignores these options.
+            val seen = mutableSetOf<String>()
+            val query =
+                uri.rawQuery?.split("&")?.joinToString("&") { option ->
+                    val key = decode(option.substringBefore("="))
+                    if (key.lowercase() in setOf("user", "password")) invalid()
+                    val jdbcKey =
+                        when (key) {
+                            "channel_binding", "channelBinding" -> "channelBinding"
+                            "connect_timeout", "connectTimeout" -> "connectTimeout"
+                            else -> return@joinToString option
+                        }
+                    if (!seen.add(jdbcKey)) invalid()
+                    val setting = decode(option.substringAfter("=", ""))
+                    when (jdbcKey) {
+                        "channelBinding" -> if (setting !in setOf("disable", "prefer", "require")) invalid()
+                        "connectTimeout" -> if ((setting.toIntOrNull() ?: invalid()) !in 0..(Int.MAX_VALUE / 1000)) invalid()
+                    }
+                    "$jdbcKey=$setting"
+                }
 
             // Keep URI escaping and connection options (e.g. sslmode), but keep login credentials out of the JDBC URL.
             val address = uri.rawAuthority.substringAfterLast('@')
-            val jdbcUrl = "jdbc:postgresql://$address${uri.rawPath}" + (uri.rawQuery?.let { "?$it" } ?: "")
+            val jdbcUrl = "jdbc:postgresql://$address${uri.rawPath}" + (query?.let { "?$it" } ?: "")
             return Config(appPort, jdbcUrl, user, password)
         }
     }
