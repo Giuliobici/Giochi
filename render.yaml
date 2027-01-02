@@ -17,10 +17,6 @@ services:
         fromDatabase:
           name: chi-beve-db
           property: connectionString
-      - key: MAIL_FROM
-        sync: false
-      - key: RESEND_API_KEY
-        sync: false
 
 databases:
   - name: chi-beve-db

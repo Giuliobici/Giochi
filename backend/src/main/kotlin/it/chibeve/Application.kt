@@ -14,7 +14,6 @@ import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
 import it.chibeve.auth.Auth
 import it.chibeve.auth.accountRoutes
-import it.chibeve.auth.mailDelivery
 import it.chibeve.lobby.application.LobbyService
 import it.chibeve.lobby.infrastructure.PostgresLobbyUnitOfWork
 import it.chibeve.lobby.lobbyRoutes
@@ -30,8 +29,7 @@ import java.sql.SQLException
 
 fun main() {
     val config = Config.read()
-    val origin = requireNotNull(System.getenv("PUBLIC_ORIGIN") ?: System.getenv("RENDER_EXTERNAL_URL")) { "Missing PUBLIC_ORIGIN" }
-    val delivery = mailDelivery(origin)
+    val origin = publicOrigin()
     openDatabase(config).use { pool ->
         migrate(pool)
         val lobbyService = LobbyService(PostgresLobbyUnitOfWork(pool))
@@ -53,7 +51,7 @@ fun main() {
                     timeoutMillis = 15_000
                     maxFrameSize = 32_768
                 }
-                accountRoutes(Auth(pool), origin, delivery)
+                accountRoutes(Auth(pool), origin)
                 lobbyRoutes(lobbyService, origin)
                 applicationRoutes { databaseReady(pool) }
             }.start(wait = true)
