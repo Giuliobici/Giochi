@@ -1,30 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Check, Copy, DoorOpen, Play, Plus, UsersRound } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
 import { Button, Field } from './ui/Controls'
+import { decodeSnapshot, invitedCode, inviteUrl, useLobbyConnection } from './lobbyConnection'
 import styles from './Lobby.module.css'
-
-type Player = {
-  id: string
-  name: string
-  ready: boolean
-  alcohol: boolean
-  host: boolean
-  self: boolean
-  online?: boolean
-  csrfToken?: string
-}
-
-type LobbySnapshot = {
-  lobby: {
-    code: string
-    status: 'waiting' | 'playing' | 'finished'
-    mode: string
-    intensity: string
-    version: number
-    hostPlayerId: string
-  }
-  players: Player[]
-}
 
 const modes = [
   ['classico', 'Classico'],
@@ -46,90 +25,26 @@ function messageFor(status: number) {
 async function parseResponse(response: Response) {
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(data.error || messageFor(response.status))
-  return data as LobbySnapshot
+  return decodeSnapshot(data)
 }
 
 export function Lobby() {
-  const [snapshot, setSnapshot] = useState<LobbySnapshot | null>(null)
-  const [code, setCode] = useState('')
+  const { snapshot, connection, accessLost, enter, exit } = useLobbyConnection()
+  const [code, setCode] = useState(invitedCode)
   const [name, setName] = useState('')
   const [alcohol, setAlcohol] = useState(false)
   const [busy, setBusy] = useState(false)
+  const pending = useRef(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
   const self = snapshot?.players.find(player => player.self)
   const isHost = Boolean(self?.host)
-  const allReady = Boolean(snapshot && snapshot.players.length >= 3 && snapshot.players.every(player => player.ready))
-
-  useEffect(() => {
-    const lobbyCode = snapshot?.lobby.code
-    if (!lobbyCode) return
-    let active = true
-    let fallbackTimer: number | undefined
-    let reconnectTimer: number | undefined
-    let socket: WebSocket | undefined
-    let retry = 0
-
-    const refresh = async () => {
-      try {
-        const response = await fetch('/api/v1/lobbies/' + encodeURIComponent(lobbyCode), { cache: 'no-store' })
-        if (!response.ok) throw new Error(messageFor(response.status))
-        const next = await response.json() as LobbySnapshot
-        if (active) setSnapshot(current => !current || next.lobby.version >= current.lobby.version ? next : current)
-      } catch {
-        // Keep the last snapshot during a transient outage.
-      }
-    }
-
-    const connect = () => {
-      if (!active) return
-      const scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-      socket = new WebSocket(scheme + '//' + window.location.host + '/api/v1/lobbies/' + encodeURIComponent(lobbyCode) + '/events')
-      socket.onopen = () => {
-        retry = 0
-        if (fallbackTimer !== undefined) window.clearInterval(fallbackTimer)
-        fallbackTimer = undefined
-      }
-      socket.onmessage = event => {
-        try {
-          const message = JSON.parse(String(event.data)) as {
-            protocolVersion?: number
-            type?: string
-            data?: LobbySnapshot
-          }
-          if (message.protocolVersion !== 1) {
-            socket?.close(1002, 'Unsupported protocol')
-            return
-          }
-          if (message.type === 'snapshot' && message.data) {
-            setSnapshot(current => !current || message.data!.lobby.version >= current.lobby.version ? message.data! : current)
-          }
-        } catch {
-          socket?.close(1002, 'Invalid message')
-        }
-      }
-      socket.onclose = () => {
-        if (!active) return
-        if (fallbackTimer === undefined) fallbackTimer = window.setInterval(() => void refresh(), 2500)
-        const wait = Math.min(1000 * 2 ** retry, 15000)
-        retry += 1
-        reconnectTimer = window.setTimeout(connect, wait)
-      }
-      socket.onerror = () => socket?.close()
-    }
-
-    void refresh()
-    connect()
-    return () => {
-      active = false
-      socket?.close()
-      if (fallbackTimer !== undefined) window.clearInterval(fallbackTimer)
-      if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer)
-    }
-  }, [snapshot?.lobby.code])
+  const allReady = Boolean(snapshot && snapshot.players.length >= 3 && snapshot.players.every(player => player.ready && player.online))
 
   async function createLobby() {
+    if (pending.current) return
+    pending.current = true
     setBusy(true)
     setError('')
     setNotice('')
@@ -143,16 +58,19 @@ export function Lobby() {
         headers: { 'X-CSRF-Token': session.csrf },
       })
       const next = await parseResponse(response)
-      setSnapshot(next)
+      enter(next)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : messageFor(0))
     } finally {
+      pending.current = false
       setBusy(false)
     }
   }
 
   async function joinLobby(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (pending.current) return
+    pending.current = true
     setBusy(true)
     setError('')
     setNotice('')
@@ -163,10 +81,11 @@ export function Lobby() {
         body: JSON.stringify({ name, alcohol }),
       })
       const next = await parseResponse(response)
-      setSnapshot(next)
+      enter(next)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : messageFor(0))
     } finally {
+      pending.current = false
       setBusy(false)
     }
   }
@@ -176,13 +95,14 @@ export function Lobby() {
       setError('Token di sicurezza non disponibile. Ricarica la lobby.')
       return
     }
+    if (pending.current) return
+    pending.current = true
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      const response = await fetch(
-        '/api/v1/lobbies/' + encodeURIComponent(snapshot.lobby.code) + '/' + action,
-        {
+      const url = '/api/v1/lobbies/' + encodeURIComponent(snapshot.lobby.code) + '/' + action
+      const options: RequestInit = {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -190,13 +110,25 @@ export function Lobby() {
             'Idempotency-Key': crypto.randomUUID(),
           },
           body: JSON.stringify(fields),
-        },
-      )
-      setSnapshot(await parseResponse(response))
+      }
+      const response = await fetch(url, options).catch(() => fetch(url, options))
+      enter(await parseResponse(response))
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : messageFor(0))
     } finally {
+      pending.current = false
       setBusy(false)
+    }
+  }
+
+  async function shareLobby() {
+    if (!snapshot) return
+    const url = inviteUrl(snapshot.lobby.code)
+    try {
+      await navigator.clipboard.writeText(url)
+      setNotice('Link copiato.')
+    } catch {
+      setNotice(url)
     }
   }
 
@@ -212,9 +144,11 @@ export function Lobby() {
 
   async function leaveLobby() {
     if (!snapshot || !self?.csrfToken) {
-      setSnapshot(null)
+      exit()
       return
     }
+    if (pending.current) return
+    pending.current = true
     setBusy(true)
     setError('')
     try {
@@ -225,16 +159,18 @@ export function Lobby() {
           headers: {
             'Content-Type': 'application/json',
             'X-CSRF-Token': self.csrfToken,
+            'Idempotency-Key': crypto.randomUUID(),
           },
           body: '{}',
         },
       )
       if (!response.ok) throw new Error(messageFor(response.status))
-      setSnapshot(null)
+      exit()
       setNotice('Hai lasciato la lobby.')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : messageFor(0))
     } finally {
+      pending.current = false
       setBusy(false)
     }
   }
@@ -246,6 +182,7 @@ export function Lobby() {
         <h2 id="lobby-title">Gioca insieme</h2>
         <p>Crea una stanza o entra con il codice degli amici.</p>
       </div>
+      {accessLost && !snapshot && <p className={styles.notice} role="status">Entra con il tuo nome oppure accedi per recuperare la lobby.</p>}
       {error && <p className={styles.error} role="alert">{error}</p>}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
       {!snapshot ? (
@@ -272,7 +209,7 @@ export function Lobby() {
               onChange={event => setCode(event.target.value.toUpperCase())}
               placeholder="Es. A2BC34"
               minLength={6}
-              maxLength={8}
+              maxLength={6}
               autoComplete="off"
               required
             />
@@ -294,6 +231,14 @@ export function Lobby() {
               <Copy size={18} aria-hidden /> Copia
             </Button>
           </div>
+          <div className={styles.share}>
+            <QRCodeSVG value={inviteUrl(snapshot.lobby.code)} size={152} marginSize={4} title="QR di invito alla lobby" />
+            <Button variant="surface" onClick={() => void shareLobby()}>Copia link di invito</Button>
+          </div>
+          <p role="status" className={styles.connection}>
+            {connection === 'live' ? 'Connesso' : connection === 'fallback' ? 'Aggiornamento tramite rete di riserva' :
+              connection === 'offline' ? 'Connessione assente. Riprovo automaticamente…' : 'Riconnessione in corso…'}
+          </p>
           <div className={styles.playerHeading}>
             <h3><UsersRound size={19} aria-hidden /> Giocatori</h3>
             <span>{snapshot.players.length}/10</span>
@@ -309,6 +254,10 @@ export function Lobby() {
                 <span className={player.ready ? styles.ready : styles.waiting}>
                   {player.online === false ? 'Offline' : player.ready ? 'Pronto' : 'In attesa'}
                 </span>
+                {isHost && !player.self && snapshot.lobby.status === 'waiting' &&
+                  <Button variant="subtle" disabled={busy || !player.online} onClick={() => void command('transfer', { playerId: player.id })}>
+                    Rendi host
+                  </Button>}
               </li>
             ))}
           </ul>
@@ -359,14 +308,14 @@ export function Lobby() {
                   <Button onClick={() => void command('start')} disabled={busy || !allReady}>
                     <Play size={18} aria-hidden /> Avvia partita
                   </Button>
-                  {!allReady && <small>Servono almeno 3 giocatori e tutti devono essere pronti.</small>}
+                  {!allReady && <small>Servono almeno 3 giocatori, tutti online e pronti.</small>}
                 </div>
               )}
             </>
           ) : (
             <p className={styles.started}>La partita è iniziata.</p>
           )}
-          <Button variant="subtle" onClick={() => void leaveLobby()} disabled={busy}><DoorOpen size={18} aria-hidden /> Esci dalla schermata</Button>
+          <Button variant="subtle" onClick={() => void leaveLobby()} disabled={busy}><DoorOpen size={18} aria-hidden /> Lascia la lobby</Button>
         </div>
       )}
     </section>

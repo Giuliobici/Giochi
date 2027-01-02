@@ -104,3 +104,14 @@
   .panel { padding: var(--space-control); }
   .code { align-items: flex-start; flex-direction: column; }
 }
+.share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-control);
+  align-items: center;
+  justify-content: center;
+}
+.share svg { max-width: 100%; height: auto; }
+.connection { font-size: 0.85rem; opacity: 0.8; }
+.players li { flex-wrap: wrap; }
+.notice { overflow-wrap: anywhere; }

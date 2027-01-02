@@ -24,6 +24,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.slf4j.LoggerFactory
+import java.sql.SQLException
 
 fun main() {
     val config = Config.read()
@@ -36,12 +38,20 @@ fun main() {
         cleanupScope.launch {
             while (isActive) {
                 delay(60_000)
-                runCatching { lobbyService.cleanupExpired() }
+                try {
+                    lobbyService.cleanupExpired()
+                } catch (_: SQLException) {
+                    LoggerFactory.getLogger("lobbies").warn("Lobby cleanup unavailable")
+                }
             }
         }
         try {
             embeddedServer(CIO, host = "0.0.0.0", port = config.port) {
-                install(WebSockets)
+                install(WebSockets) {
+                    pingPeriodMillis = 15_000
+                    timeoutMillis = 15_000
+                    maxFrameSize = 32_768
+                }
                 accountRoutes(Auth(pool), origin, delivery)
                 lobbyRoutes(lobbyService, origin)
                 applicationRoutes { databaseReady(pool) }

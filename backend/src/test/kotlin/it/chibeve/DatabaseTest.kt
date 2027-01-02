@@ -13,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -257,7 +258,8 @@ class DatabaseTest {
                     .jsonObject.getValue("lobby").jsonObject
                 val code = lobby.getValue("code").jsonPrimitive.content
 
-                val first = service.join(code, "Guest One", false, "")
+                val browserSession = auth.session("", "192.0.2.46")
+                val first = service.join(code, "Guest One", false, requireNotNull(browserSession.cookie))
                 val second = service.join(code, "Guest Two", true, "")
                 assertEquals(201, first.status)
                 assertEquals(201, second.status)
@@ -273,6 +275,23 @@ class DatabaseTest {
 
                 val firstCredentials = guestCredentials(first)
                 val secondCredentials = guestCredentials(second)
+                val rejoined = service.join(code, "Guest One", false, requireNotNull(browserSession.cookie), firstCredentials.first)
+                assertEquals(200, rejoined.status)
+                assertEquals(
+                    3,
+                    kotlinx.serialization.json.Json.parseToJsonElement(rejoined.body).jsonObject.getValue("players").jsonArray.size,
+                )
+                assertEquals(
+                    400,
+                    service.command(
+                        "ready",
+                        code,
+                        "",
+                        firstCredentials.first,
+                        firstCredentials.second,
+                        kotlinx.serialization.json.buildJsonObject { put("ready", kotlinx.serialization.json.buildJsonObject {}) },
+                    ).status,
+                )
                 val beforeReady = service.command(
                     "start",
                     code,
@@ -316,6 +335,12 @@ class DatabaseTest {
                             it.jsonObject.getValue("self").jsonPrimitive.content == "true"
                         }.jsonObject
                     assertEquals("true", ownPlayer.getValue("ready").jsonPrimitive.content)
+                    assertEquals(
+                        1,
+                        kotlinx.serialization.json.Json.parseToJsonElement(current.body).jsonObject.getValue("players").jsonArray.count {
+                            "csrfToken" in it.jsonObject
+                        },
+                    )
                 }
                 val started = service.command(
                     "start",

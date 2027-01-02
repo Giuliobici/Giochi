@@ -1,31 +1,12 @@
-@file:Suppress(
-    "ktlint:standard:no-wildcard-imports",
-    "ktlint:standard:import-ordering",
-    "ktlint:standard:class-signature",
-    "ktlint:standard:blank-line-before-declaration",
-    "ktlint:standard:multiline-expression-wrapping",
-    "ktlint:standard:function-signature",
-    "ktlint:standard:argument-list-wrapping",
-    "ktlint:standard:statement-wrapping",
-    "ktlint:standard:chain-method-continuation",
-    "ktlint:standard:wrapping",
-    "ktlint:standard:max-line-length",
-    "ktlint:standard:binary-expression-wrapping",
-    "ktlint:standard:parameter-list-wrapping",
-    "ktlint:standard:function-literal",
-    "ktlint:standard:try-catch-finally-spacing",
-    "ktlint:standard:if-else-wrapping",
-    "ktlint:standard:multiline-if-else",
-    "ktlint:standard:multiline-loop",
-)
-
 package it.chibeve.lobby
 
 import io.ktor.http.ContentType
 import io.ktor.http.Cookie
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
-import io.ktor.server.request.receiveText
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.request.contentType
+import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.header
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
@@ -33,102 +14,174 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.webSocket
+import io.ktor.utils.io.readBuffer
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.send
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.io.readString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 private const val ACCOUNT_COOKIE = "__Host-chibeve"
-private const val GUEST_COOKIE = "__Host-chibeve-guest"
+private const val GUEST_PREFIX = "__Host-chibeve-guest"
+private val codePattern = Regex("[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}")
 
-internal fun Application.lobbyRoutes(service: LobbyService, origin: String) {
+private fun ApplicationCall.code() = parameters["code"].orEmpty().uppercase().takeIf(codePattern::matches)
+
+private fun ApplicationCall.account() = request.cookies[ACCOUNT_COOKIE].orEmpty()
+
+private fun ApplicationCall.guest(code: String) = (request.cookies["$GUEST_PREFIX-$code"] ?: request.cookies[GUEST_PREFIX]).orEmpty()
+
+private suspend fun ApplicationCall.reply(result: LobbyResult) {
+    response.header("Cache-Control", "no-store")
+    respondText(result.body, ContentType.Application.Json, HttpStatusCode.fromValue(result.status))
+}
+
+private suspend fun ApplicationCall.failure(
+    status: Int,
+    message: String,
+) = reply(LobbyResult(status, Json.encodeToString(mapOf("error" to message))))
+
+private suspend fun ApplicationCall.fields(): JsonObject? {
+    if (!request.contentType().match(ContentType.Application.Json)) {
+        failure(415, "Formato richiesta non valido.")
+        return null
+    }
+    val raw = receiveChannel().readBuffer(8193L).readString()
+    if (raw.toByteArray().size > 8192) {
+        failure(413, "Richiesta troppo grande.")
+        return null
+    }
+    return runCatching { Json.parseToJsonElement(raw).jsonObject }.getOrNull()
+        ?: run {
+            failure(400, "Richiesta non valida.")
+            null
+        }
+}
+
+internal fun Application.lobbyRoutes(
+    service: LobbyService,
+    origin: String,
+) {
+    val workers = Dispatchers.IO.limitedParallelism(4)
     routing {
         route("/api/v1/lobbies") {
             post {
-                val session = call.request.cookies[ACCOUNT_COOKIE].orEmpty()
+                val session = call.account()
                 val csrf = call.request.headers["X-CSRF-Token"].orEmpty()
                 if (call.request.headers["Origin"] != origin || session.isBlank() || csrf.isBlank()) {
-                    call.respondText("""{"error":"Accesso richiesto."}""", ContentType.Application.Json, HttpStatusCode.Forbidden)
-                } else {
-                    val result = service.create(session, csrf)
-                    call.response.header("Cache-Control", "no-store")
-                    call.respondText(result.body, ContentType.Application.Json, HttpStatusCode.fromValue(result.status))
+                    call.failure(403, "Accesso richiesto.")
+                    return@post
                 }
+                call.reply(withContext(workers) { service.create(session, csrf) })
             }
             post("/{code}/join") {
                 if (call.request.headers["Origin"] != origin) {
-                    call.respondText("""{"error":"Origine non autorizzata."}""", ContentType.Application.Json, HttpStatusCode.Forbidden)
+                    call.failure(403, "Origine non autorizzata.")
                     return@post
                 }
-                val data = runCatching { Json.parseToJsonElement(call.receiveText()).jsonObject }.getOrNull()
-                if (data == null) {
-                    call.respondText("""{"error":"Richiesta non valida."}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
+                val code = call.code() ?: return@post call.failure(404, "Codice lobby non valido.")
+                val data = call.fields() ?: return@post
+                val name = (data["name"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+                val alcohol = (data["alcohol"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
+                if (name == null || alcohol == null) {
+                    call.failure(400, "Nome o preferenza non validi.")
                     return@post
                 }
-                val name = data["name"]?.jsonPrimitive?.contentOrNull ?: ""
-                val alcohol = data["alcohol"]?.toString()?.toBooleanStrictOrNull() ?: false
-                val result = service.join(call.parameters["code"].orEmpty(), name, alcohol, call.request.cookies[ACCOUNT_COOKIE].orEmpty())
-                if (result.guestToken != null) {
-                    call.response.cookies.append(Cookie(GUEST_COOKIE, result.guestToken, path = "/", httpOnly = true, secure = true, maxAge = 43200, extensions = mapOf("SameSite" to "Lax")))
+                val result = withContext(workers) { service.join(code, name, alcohol, call.account(), call.guest(code)) }
+                result.guestToken?.let {
+                    call.response.cookies.append(
+                        Cookie(
+                            "$GUEST_PREFIX-$code",
+                            it,
+                            path = "/",
+                            httpOnly = true,
+                            secure = true,
+                            maxAge = 604800,
+                            extensions =
+                                mapOf("SameSite" to "Lax"),
+                        ),
+                    )
                 }
-                call.response.header("Cache-Control", "no-store")
-                call.respondText(result.body, ContentType.Application.Json, HttpStatusCode.fromValue(result.status))
+                call.reply(result)
             }
             get("/{code}") {
-                val result = service.read(call.parameters["code"].orEmpty(), call.request.cookies[ACCOUNT_COOKIE].orEmpty(), call.request.cookies[GUEST_COOKIE].orEmpty())
-                call.response.header("Cache-Control", "no-store")
-                call.respondText(result.body, ContentType.Application.Json, HttpStatusCode.fromValue(result.status))
+                val code = call.code() ?: return@get call.failure(404, "Codice lobby non valido.")
+                call.reply(withContext(workers) { service.read(code, call.account(), call.guest(code)) })
             }
             webSocket("/{code}/events") {
-                if (call.request.headers["Origin"] != origin) {
-                    close(CloseReason(1008, "Origin not allowed"))
+                val code = call.code()
+                if (call.request.headers["Origin"] != origin || code == null) {
+                    close(CloseReason(1008, "Lobby access denied"))
                     return@webSocket
                 }
-                val code = call.parameters["code"].orEmpty()
-                val account = call.request.cookies[ACCOUNT_COOKIE].orEmpty()
-                val guest = call.request.cookies[GUEST_COOKIE].orEmpty()
+                val account = call.account()
+                val guest = call.guest(code)
+                // Commands always use the authenticated REST API; incoming application frames are not supported.
+                val receiver =
+                    launch {
+                        for (frame in incoming) {
+                            close(CloseReason(1008, "Unexpected client message"))
+                            break
+                        }
+                    }
                 try {
-                    while (true) {
-                        val result = service.read(code, account, guest)
+                    while (isActive) {
+                        val result = withContext(workers) { service.read(code, account, guest) }
                         if (result.status != 200) {
                             close(CloseReason(1008, "Lobby access expired"))
                             break
                         }
-                        val data = Json.parseToJsonElement(result.body).jsonObject
-                        val version = data["lobby"]?.jsonObject?.get("version")?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
+                        val version =
+                            Json
+                                .parseToJsonElement(
+                                    result.body,
+                                ).jsonObject
+                                .getValue("lobby")
+                                .jsonObject
+                                .getValue("version")
+                                .jsonPrimitive.content
                         send(Frame.Text("""{"protocolVersion":1,"type":"snapshot","version":$version,"data":${result.body}}"""))
                         delay(2000)
                     }
-                } catch (_: Exception) {
-                    // Client disconnects are expected; its next connection receives a fresh snapshot.
+                } finally {
+                    receiver.cancel()
                 }
             }
             post("/{code}/{action}") {
                 if (call.request.headers["Origin"] != origin) {
-                    call.respondText("""{"error":"Origine non autorizzata."}""", ContentType.Application.Json, HttpStatusCode.Forbidden)
+                    call.failure(403, "Origine non autorizzata.")
                     return@post
                 }
-                val data = runCatching { Json.parseToJsonElement(call.receiveText()).jsonObject }.getOrNull()
-                if (data == null) {
-                    call.respondText("""{"error":"Richiesta non valida."}""", ContentType.Application.Json, HttpStatusCode.BadRequest)
-                    return@post
-                }
-                val result = service.command(
-                    call.parameters["action"].orEmpty(),
-                    call.parameters["code"].orEmpty(),
-                    call.request.cookies[ACCOUNT_COOKIE].orEmpty(),
-                    call.request.cookies[GUEST_COOKIE].orEmpty(),
-                    call.request.headers["X-CSRF-Token"].orEmpty(),
-                    data,
-                    call.request.headers["Idempotency-Key"].orEmpty().ifBlank { java.util.UUID.randomUUID().toString() },
-                )
-                call.response.header("Cache-Control", "no-store")
-                call.respondText(result.body, ContentType.Application.Json, HttpStatusCode.fromValue(result.status))
+                val code = call.code() ?: return@post call.failure(404, "Codice lobby non valido.")
+                val data = call.fields() ?: return@post
+                val commandId =
+                    call.request.headers["Idempotency-Key"]
+                        ?: return@post call.failure(400, "ID comando mancante.")
+                val result =
+                    withContext(workers) {
+                        service.command(
+                            call.parameters["action"].orEmpty(),
+                            code,
+                            call.account(),
+                            call.guest(code),
+                            call.request.headers["X-CSRF-Token"].orEmpty(),
+                            data,
+                            commandId,
+                        )
+                    }
+                call.reply(result)
             }
         }
     }
