@@ -40,19 +40,27 @@ async function send(session, action, data, status, from = origin) {
     assert.ok(!('email' in body))
     return { cookie: extractCookie(response), csrf: body.csrf }
   }
+  if (status === 400) {
+    const body = await response.json()
+    assert.deepEqual(Object.keys(body).sort(), ['error', 'field'])
+    assert.ok(body.error.length > 0 && !body.error.includes(password))
+    return body.field
+  }
   assert.deepEqual(await response.json(), {})
 }
 
 const guest = await start()
 await send(guest, 'register', { username, password }, 403, 'https://other.invalid')
 await send({ ...guest, csrf: 'invalid' }, 'register', { username, password }, 403)
-await send(guest, 'register', { username: 'mail@example.invalid', password }, 400)
+assert.equal(await send(guest, 'register', { username: 'mail@example.invalid', password }, 400), 'username')
+assert.equal(await send(guest, 'register', { username, password: 'short' }, 400), 'password')
 const member = await send(guest, 'register', { username, password }, 201)
 await send(guest, 'logout', {}, 403)
 const secondGuest = await start()
 await send(secondGuest, 'register', { username, password }, 409)
 await send(secondGuest, 'login', { username, password: 'wrong' }, 401)
 const second = await send(secondGuest, 'login', { username: username.toUpperCase(), password }, 200)
+assert.equal(await send(member, 'change-password', { password, newPassword: 'short' }, 400), 'newPassword')
 const changed = await send(member, 'change-password', { password, newPassword: replacement }, 200)
 await send(member, 'logout', {}, 403)
 await send(second, 'logout', {}, 403)

@@ -16,6 +16,8 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.utils.io.readBuffer
+import it.chibeve.auth.domain.PasswordPolicy
+import it.chibeve.auth.domain.Username
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -46,6 +48,32 @@ private suspend fun ApplicationCall.reply(result: Reply) {
         )
     }
     respondText(Json.encodeToString(result.body), ContentType.Application.Json, HttpStatusCode.fromValue(result.status))
+}
+
+// Only format an already rejected request. Never reflect submitted values or account existence.
+private fun invalidInput(
+    action: String,
+    fields: Map<String, String>,
+): Reply {
+    fun hint(
+        field: String,
+        message: String,
+    ) = Reply(400, mapOf("field" to field, "error" to message))
+
+    val username = fields["username"].orEmpty()
+    val password = fields["password"].orEmpty()
+    val passwordHelp = "Scegli una password da 15 a 128 caratteri."
+    return when {
+        action == "register" && Username.register(username) == null ->
+            hint(
+                "username",
+                "Usa 3–24 caratteri. Inizia con una lettera o un numero, poi puoi usare anche punto, trattino e trattino basso.",
+            )
+        action == "register" -> hint("password", passwordHelp)
+        action == "login" && Username.login(username) == null -> hint("username", "Controlla il nome utente inserito.")
+        action == "change-password" && PasswordPolicy.validAttempt(password) -> hint("newPassword", passwordHelp)
+        else -> hint("password", "Inserisci la tua password attuale, fino a 128 caratteri.")
+    }
 }
 
 internal fun Application.accountRoutes(
@@ -88,7 +116,7 @@ internal fun Application.accountRoutes(
                 return call.reply(Reply(400))
             }
         val result = withContext(workers) { auth.action(action, raw, csrf, ip, fields) }
-        call.reply(result)
+        call.reply(if (result.status == 400) invalidInput(action, fields) else result)
     }
 
     routing {
