@@ -45,7 +45,9 @@ internal class ImpostorGames(
         )
         val players = lobby.players.map { it.id }
         if (mode == Mode.IMPOSTORE)return ImpostorRound.create(players, cards[index].first())
-        return modules.getValue(mode).start(Party(mode, players.shuffled(dice), cards[index], intensity = lobby.settings.intensity.ordinal))
+        val module = modules.getValue(mode)
+        val order = if (module.hostLeads) players.sortedByDescending { it == lobby.hostId } else players.shuffled(dice)
+        return module.start(Party(mode, order, cards[index], intensity = lobby.settings.intensity.ordinal))
     }
 
     override fun load(lobbyId: UUID): Round? =

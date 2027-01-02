@@ -58,5 +58,11 @@
     "title": "Chi è più propenso a…?",
     "subtitle": "Votate in segreto. Chi si prende il titolo?",
     "rules": "Scegli una persona, anche te. Chi riceve più voti prende un punto. In caso di parità si rivota tra i finalisti, poi si cambia domanda. Se resta un pareggio, un punto a testa. A intensità Intensa il mazzo piccante richiede il sì di tutti i maggiorenni e nessun minorenne al tavolo."
+  },
+  {
+    "id": "musica",
+    "title": "Nota lampo",
+    "subtitle": "Bastano tre secondi per indovinare il titolo?",
+    "rules": "L’host fa il DJ. Ascoltate nella stessa stanza un brano dal suo dispositivo per 10, 6 o 3 secondi in base all’intensità. Il DJ inserisce il titolo in segreto e apre le risposte. Scrivete il titolo senza artista. Un punto a chi sbaglia o non risponde."
   }
 ]

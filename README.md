@@ -92,7 +92,7 @@ Il test `node e2e/lobby.mjs` usa uno stack Compose **temporaneo**, cinque connes
 
 Le penalità valgono un punto. Solo chi attiva la preferenza per le bevande alcoliche può vedere anche un suggerimento facoltativo sul proprio telefono. L’intensità accorcia la durata casuale di Bomba. Le altre nuove modalità hanno un limite di due minuti per fase. Il server controlla la scadenza a ogni lettura o comando, anche dopo un riavvio. Tutti possono saltare senza punti.
 
-## Le dieci modalità
+## Le undici modalità
 
 | Modalità | Come funziona |
 | --- | --- |
@@ -103,6 +103,7 @@ Le penalità valgono un punto. Solo chi attiva la preferenza per le bevande alco
 | **Chi sta mentendo** | Una persona riceve una domanda diversa. Dopo le risposte, il gruppo vota per individuarla. |
 | **Storia vera o balla** | Una persona racconta una storia. Gli altri votano per decidere se è vera o inventata. |
 | **Chi è più propenso a…?** | Voto segreto, anche per sé. Si rivota tra i più votati e, se serve, si cambia domanda tra i finalisti rimasti. Dopo tre votazioni i primi a pari merito prendono un punto ciascuno. Con intensità Intensa tutti devono scegliere 18+ per la variante piccante. Un rifiuto o il timeout mantiene la domanda normale. |
+| **Nota lampo** | Il DJ (host a inizio manche) sceglie un file audio locale o un lettore esterno. Il lettore integrato riproduce i primi 10, 6 o 3 secondi in base all’intensità. Tutti ascoltano nella stanza. Il server riceve solo il titolo e le risposte, confrontati ignorando maiuscole, accenti, spazi e punteggiatura. Un punto per errore o assenza. Se nessuno risponde la manche è annullata. |
 | **Bluff** | Le risposte inventate dai giocatori si mescolano a quella corretta. Ognuno prova a riconoscerla. |
 | **Fuori copione** | Il giocatore selezionato risponde oppure scopre una penitenza. Passare dopo la pesca vale un punto. |
 | **Guess the Age** | Si indovinano gli anni compiuti da una celebrità. Tutti i più lontani prendono un punto, salvo risposta esatta. |
@@ -136,7 +137,7 @@ La CI mostra la versione prevista nel riepilogo di ogni PR. Il tag Git `v0.N.0` 
 
 A ogni push su `main`, il workflow **Versioni delle PR** recupera anche le PR precedenti e crea i tag mancanti sui commit di integrazione presenti nella storia di `main`. Ignora le PR chiuse senza merge. Un conflitto rilevato prima della sincronizzazione la blocca. Il workflow pubblica prima i tag nuovi. Se GitHub rifiuta un riferimento a una vecchia revisione dei workflow, Actions segnala la versione e il commit nel riepilogo e prosegue con gli altri tag. Consulta lo [storico iniziale](VERSIONI.md) anche per le versioni senza tag. Puoi rieseguire la sincronizzazione da Actions su `main`. I tag identificano il sorgente e sono indipendenti dalle versioni di sviluppo di Maven e npm. Il deploy su Render resta manuale.
 
-Il test multiplayer percorre tutte e dieci le modalità con cinque client nella stessa stanza. La CI verifica anche il riavvio durante Impostore.
+Il test multiplayer percorre tutte e undici le modalità con cinque client nella stessa stanza. La CI verifica anche il riavvio durante Impostore.
 
 ## Render
 

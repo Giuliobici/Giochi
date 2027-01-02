@@ -222,3 +222,11 @@ button.pass {
 }
 .responses span { max-width: 100%; }
 .voteOptions button { overflow-wrap: anywhere; min-width: 0; }
+
+.clip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-item);
+  min-width: 0;
+}
+.clip input { min-width: 0; }
