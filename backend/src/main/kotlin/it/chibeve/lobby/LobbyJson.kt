@@ -42,6 +42,8 @@ internal fun parseCommand(
         runCatching { UUID.fromString(text("playerId")) }.getOrNull()
             ?: invalid("Giocatore non valido.")
     return when (action) {
+        "seat" -> Action.Seat(text("name"), flag("alcohol"))
+        "reveal" -> Action.Reveal
         "card" -> Action.Room(LobbyCommand.Card(text("text")))
         "ready" -> Action.Room(LobbyCommand.Ready(flag("ready")))
         "alcohol" -> Action.Room(LobbyCommand.Alcohol(flag("enabled")))
@@ -96,7 +98,8 @@ internal fun LobbyService.command(
         } catch (rule: RuleViolation) {
             return failure(rule)
         }
-    return execute(parsed, code, session, guest, csrf, id)
+    val version = (fields["version"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull()
+    return execute(parsed, code, session, guest, csrf, id, version)
 }
 
 private fun RoundView.json(): JsonObject =
@@ -157,6 +160,8 @@ internal val LobbyResult.body: String
                             put("version", lobby.version)
                             put("hostPlayerId", lobby.hostId.toString())
                             put("roundNumber", lobby.roundNumber)
+                            put("shared", lobby.shared)
+                            view.passTo?.let { put("passTo", it.toString()) }
                             put("cardCount", lobby.cards.size)
                             put("rules", buildJsonArray { lobby.rules.forEach { add(JsonPrimitive(it)) } })
                         },

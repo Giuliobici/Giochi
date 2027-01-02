@@ -30,10 +30,13 @@ export function Lobby() {
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
   const [error, setError] = useState('')
+  const [seat, setSeat] = useState('')
   const [custom, setCustom] = useState('')
   const [notice, setNotice] = useState('')
 
   const self = snapshot?.players.find(player => player.self)
+  const shared = snapshot?.lobby.shared
+  const receiver = snapshot?.players.find(p => p.id === snapshot.lobby.passTo)
   const status = snapshot?.lobby.status
   useEffect(() => {
     if (status && status !== 'waiting') window.scrollTo?.({ top: 0, behavior: 'instant' })
@@ -108,10 +111,11 @@ export function Lobby() {
             'X-CSRF-Token': self.csrfToken,
             'Idempotency-Key': crypto.randomUUID(),
           },
-          body: JSON.stringify(fields),
+          body: JSON.stringify({ ...fields, version: snapshot.lobby.version }),
       }
       const response = await fetch(url, options).catch(() => fetch(url, options))
       enter(await parseResponse(response))
+      if (action === 'seat') { setSeat(''); setAlcohol(false) }
       if (action === 'card') setCustom('')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : messageFor(0))
@@ -161,7 +165,7 @@ export function Lobby() {
             'X-CSRF-Token': self.csrfToken,
             'Idempotency-Key': crypto.randomUUID(),
           },
-          body: '{}',
+          body: JSON.stringify({ version: snapshot.lobby.version }),
         },
       )
       if (!response.ok && ![403, 404].includes(response.status)) throw new Error(messageFor(response.status))
@@ -191,11 +195,19 @@ export function Lobby() {
       {snapshot.lobby.rules?.map(rule => <p key={rule} className={styles.notice}>
         Regola · {rule.replace(/\{([a-f0-9-]{36})\}/g, (_,id) => snapshot.players.find(p => p.id === id)?.name ?? 'Giocatore uscito')} manche
       </p>)}
-      {snapshot.panel ? <PartyGame snapshot={snapshot} panel={snapshot.panel} key={snapshot.panel.token}
+      {receiver ? <>
+        <div className={styles.prompt}>
+          <span>{title(snapshot.lobby.mode)} · Passa il telefono a</span>
+          <strong>{receiver.name}</strong>
+          <span>Solo chi ha il telefono può continuare.</span>
+        </div>
+        <Button disabled={busy} onClick={() => void command('reveal')}>Sono {receiver.name}</Button>
+        <Button variant="subtle" disabled={busy} onClick={() => void command('skip')}>Salta la manche</Button>
+      </> : snapshot.panel ? <PartyGame snapshot={snapshot} panel={snapshot.panel} key={snapshot.panel.token}
         busy={busy} command={command} /> : snapshot.game ? <ImpostorGame key={snapshot.lobby.roundNumber} game={snapshot.game} next={title(order[1] ?? order[0])}
               players={snapshot.players} roundNumber={snapshot.lobby.roundNumber ?? 1} busy={busy} command={command} /> :
               <p className={styles.started}>La manche non è disponibile.</p>}
-      <Button variant="subtle" disabled={busy} onClick={() => void leaveLobby()}>Lascia la lobby</Button>
+      <Button variant="subtle" disabled={busy} onClick={() => void leaveLobby()}>{shared ? "Chiudi la lobby" : "Lascia la lobby"}</Button>
     </section>
   }
 
@@ -246,6 +258,23 @@ export function Lobby() {
         </div>
       ) : (
         <div className={styles.room}>
+          {isHost && (shared || snapshot.players.length === 1) && snapshot.players.length < 10 &&
+            <details open={shared} className={styles.started}>
+              <summary>Un solo telefono</summary>
+              <form className={styles.join} onSubmit={event => {
+                event.preventDefault()
+                void command('seat', { name: seat, alcohol })
+              }}>
+                <p>Aggiungi qui i nomi. Al primo inserimento la stanza diventa privata e il QR si disattiva.</p>
+                <Field label="Nome del partecipante" value={seat} onChange={e => setSeat(e.target.value)} />
+                <label className={styles.preference}>
+                  <input type="checkbox" checked={alcohol} onChange={e => setAlcohol(e.target.checked)} />
+                  Preferisce giocare con alcol
+                </label>
+                <Button type="submit" disabled={busy}>Aggiungi giocatore</Button>
+              </form>
+            </details>}
+          {!shared && <>
           <div className={styles.code}>
             <div>
               <span>CODICE DELLA STANZA</span>
@@ -259,6 +288,7 @@ export function Lobby() {
             <QRCodeSVG value={inviteUrl(snapshot.lobby.code)} size={152} marginSize={4} title="QR di invito alla lobby" />
             <Button variant="surface" onClick={() => void shareLobby()}>Copia link di invito</Button>
           </div>
+          </>}
           <p role="status" className={styles.connection}>
             {connection === 'live' ? 'Connesso' : connection === 'fallback' ? 'Aggiornamento tramite rete di riserva' :
               connection === 'offline' ? 'Connessione assente. Riprovo automaticamente…' : 'Riconnessione in corso…'}
@@ -279,8 +309,8 @@ export function Lobby() {
                   {player.online === false ? 'Offline' : player.ready ? 'Pronto' : 'In attesa'}
                 </span>
                 {isHost && !player.self && snapshot.lobby.status === 'waiting' &&
-                  <Button variant="subtle" disabled={busy} onClick={() => void command(player.online ? 'transfer' : 'remove', { playerId: player.id })}>
-                    {player.online ? 'Rendi host' : 'Rimuovi offline'}
+                  <Button variant="subtle" disabled={busy} onClick={() => void command(!shared && player.online ? 'transfer' : 'remove', { playerId: player.id })}>
+                    {shared ? 'Rimuovi' : player.online ? 'Rendi host' : 'Rimuovi offline'}
                   </Button>}
               </li>
             ))}

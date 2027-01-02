@@ -59,6 +59,8 @@ internal sealed interface LobbyCommand {
 
 // Commands produce explicit changes; persistence applies them under the owning lobby lock.
 internal sealed interface LobbyChange {
+    data object Reveal : LobbyChange
+
     data class Card(
         val text: String,
     ) : LobbyChange
@@ -105,8 +107,11 @@ internal data class Lobby(
     val players: List<Player>,
     val cards: List<String> = emptyList(),
     val rules: List<String> = emptyList(),
+    val shared: Boolean = false,
+    val revealed: Boolean = false,
 ) {
     fun requireOpenForJoin() {
+        if (shared) throw RuleViolation(Failure.CONFLICT, "Questa lobby usa un solo telefono.")
         waiting()
         if (players.size >= MAX_PLAYERS) throw RuleViolation(Failure.CONFLICT, "La lobby è al completo.")
     }
@@ -132,6 +137,7 @@ internal data class Lobby(
     }
 
     fun hostReplacement(): UUID? {
+        if (shared)return null
         val current = players.find { it.id == hostId }
         if (current?.online == true) return null
         return players.firstOrNull { it.online }?.id ?: if (current == null) players.firstOrNull()?.id else null
@@ -166,6 +172,7 @@ internal data class Lobby(
                 LobbyChange.Configure(command.settings)
             }
             is LobbyCommand.Transfer -> {
+                if (shared) throw RuleViolation(Failure.CONFLICT, "Il telefono è condiviso.")
                 hostWaiting(actor, "Solo l'host può trasferire il ruolo.")
                 if (players.none { it.id == command.target }) throw RuleViolation(Failure.NOT_FOUND, "Giocatore non trovato.")
                 LobbyChange.Transfer(command.target)
@@ -173,14 +180,14 @@ internal data class Lobby(
             is LobbyCommand.RemoveOffline -> {
                 hostWaiting(actor, "Solo l'host può rimuovere un giocatore offline.")
                 val target = players.find { it.id == command.target }
-                if (target == null || target.online || target.id == actor) {
+                if (target == null || (target.online && !shared) || target.id == actor) {
                     throw RuleViolation(Failure.CONFLICT, "Il giocatore è online o non è più nella lobby.")
                 }
                 LobbyChange.Remove(target.id, hostId)
             }
             LobbyCommand.Leave -> {
                 val remaining = players.filterNot { it.id == actor }
-                if (remaining.isEmpty()) {
+                if (shared || remaining.isEmpty()) {
                     LobbyChange.Close
                 } else {
                     LobbyChange.Remove(

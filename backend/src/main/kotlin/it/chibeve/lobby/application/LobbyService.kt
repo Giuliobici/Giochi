@@ -6,6 +6,7 @@ import it.chibeve.game.domain.Round
 import it.chibeve.lobby.domain.Lobby
 import it.chibeve.lobby.domain.LobbyChange
 import it.chibeve.lobby.domain.LobbyCommand
+import it.chibeve.lobby.domain.LobbyStatus
 import it.chibeve.shared.domain.Failure
 import it.chibeve.shared.domain.RuleViolation
 import java.security.MessageDigest
@@ -17,6 +18,7 @@ internal data class LobbyView(
     val lobby: Lobby,
     val actor: Actor,
     val game: Projection?,
+    val passTo: UUID? = null,
 )
 
 internal data class LobbyResult(
@@ -28,6 +30,13 @@ internal data class LobbyResult(
 )
 
 internal sealed interface Action {
+    data object Reveal : Action
+
+    data class Seat(
+        val name: String,
+        val alcohol: Boolean,
+    ) : Action
+
     data class Room(
         val command: LobbyCommand,
     ) : Action
@@ -74,7 +83,26 @@ internal class LobbyService(
         actor: Actor,
         status: Int = 200,
         guest: String? = null,
-    ): LobbyResult = LobbyResult(status, LobbyView(lobbies.load(id), actor, games.load(id)?.view(actor.playerId)), guestToken = guest)
+    ): LobbyResult {
+        val lobby = lobbies.load(id)
+        val round = games.load(id)
+        if (lobby.shared && round != null && !round.finished) {
+            val seat = lobby.nextSeat(round)
+            val privateView =
+                if (lobby.covered) {
+                    LobbyView(
+                        lobby,
+                        actor,
+                        null,
+                        seat,
+                    )
+                } else {
+                    LobbyView(lobby, actor.copy(playerId = seat), round.view(seat))
+                }
+            return LobbyResult(status, privateView)
+        }
+        return LobbyResult(status, LobbyView(lobby, actor, round?.view(actor.playerId)), guestToken = guest)
+    }
 
     private fun LobbyTransaction.repair(id: UUID): Lobby {
         var lobby = lobbies.load(id)
@@ -192,6 +220,7 @@ internal class LobbyService(
         guest: String,
         csrf: String,
         commandId: UUID,
+        expectedVersion: Long? = null,
     ): LobbyResult =
         unit.transaction {
             val id = lobbies.lock(code) ?: return@transaction failure(404, "Lobby non trovata o scaduta.")
@@ -200,7 +229,31 @@ internal class LobbyService(
             val lobby = repair(id)
             if (lobbies.receiptExists(id, actor.playerId, commandId)) return@transaction view(id, actor)
             try {
+                if (lobby.shared && actor.playerId != lobby.hostId) return@transaction failure(403, "Telefono non autorizzato.")
+                if (lobby.shared && lobby.status == LobbyStatus.PLAYING && lobby.version != expectedVersion) {
+                    return@transaction failure(409, "Il telefono è già passato al turno successivo.")
+                }
                 when (action) {
+                    Action.Reveal -> {
+                        lobby.requirePlaying(actor.playerId)
+                        if (!lobby.covered) return@transaction failure(409, "Carta già scoperta.")
+                        lobbies.apply(id, LobbyChange.Reveal)
+                    }
+                    is Action.Seat -> {
+                        if (lobby.hostId != actor.playerId || lobby.status != LobbyStatus.WAITING ||
+                            (!lobby.shared && lobby.players.size > 1)
+                        ) {
+                            return@transaction failure(403, "Aggiungi i partecipanti prima di condividere il codice.")
+                        }
+                        val name = Lobby.playerName(action.name)
+                        if (lobby.players.size >= Lobby.MAX_PLAYERS || lobby.players.any { it.name.equals(name, true) }) {
+                            return@transaction failure(409, "Nome già usato o lobby piena.")
+                        }
+                        lobbies.join(
+                            id,
+                            NewMember(UUID.randomUUID(), name, action.alcohol, null, tokenHash(secret()), secret(), local = true),
+                        )
+                    }
                     is Action.Room -> {
                         val change = lobby.decide(actor.playerId, action.command)
                         when (change) {
@@ -219,7 +272,9 @@ internal class LobbyService(
                     is Action.Game -> {
                         lobby.requirePlaying(actor.playerId)
                         val round = games.load(id) ?: return@transaction failure(409, "Manche non trovata.")
-                        finish(id, round.act(actor.playerId, action.command))
+                        if (lobby.covered && action.command != GameCommand.Skip) return@transaction failure(409, "Prima passa il telefono.")
+                        val active = if (lobby.shared) lobby.nextSeat(round) else actor.playerId
+                        finish(id, round.act(active, action.command))
                     }
                 }
             } catch (rule: RuleViolation) {

@@ -86,6 +86,8 @@ jobs:
         run: node e2e/account.mjs
       - name: Verifica multiplayer con cinque client WebSocket e riavvio
         run: RESTART_APP=1 node e2e/lobby.mjs
+      - name: Verifica passaggio del telefono e riservatezza
+        run: node e2e/shared.mjs
       - if: failure()
         run: docker compose logs app
       - if: always()

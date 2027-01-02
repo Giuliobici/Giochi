@@ -22,6 +22,7 @@ internal data class NewMember(
     val accountId: UUID?,
     val guestHash: String?,
     val guestCsrf: String?,
+    val local: Boolean = false,
 )
 
 internal interface LobbyRepository {
