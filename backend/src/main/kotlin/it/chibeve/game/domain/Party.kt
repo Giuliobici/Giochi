@@ -59,7 +59,7 @@ internal interface PartyMode {
     fun timeout(round: Party): Party = round.skipped()
 }
 
-internal val modules: Map<Mode, PartyMode> = listOf<PartyMode>(Liar, Story, Bomb, Birthdays, Estimates).associateBy { it.id }
+internal val modules: Map<Mode, PartyMode> = listOf<PartyMode>(Bluff, Liar, Story, Bomb, Birthdays, Estimates).associateBy { it.id }
 internal val dice = SecureRandom()
 
 internal fun valid(ok: Boolean) {
