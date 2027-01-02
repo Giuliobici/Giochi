@@ -54,3 +54,30 @@ it('allows changing a password only with the current password and updates the se
   expect(JSON.parse(http.mock.calls[1][1].body)).toEqual({ password: 'old strong password', newPassword: 'new strong password' })
   expect(http.mock.calls[1][1].headers['X-CSRF-Token']).toBe('old-csrf')
 })
+
+it('waits for submission, focuses the field rejected by the server and lets the user retry', async () => {
+  const hint = 'Scegli una password da 15 a 128 caratteri.'
+  const http = vi.fn()
+    .mockResolvedValueOnce(response({ username: '', csrf: 'guest' }))
+    .mockResolvedValueOnce(response({ field: 'password', error: hint }, 400))
+    .mockResolvedValueOnce(response({ username: 'marco', csrf: 'member' }, 201))
+  vi.stubGlobal('fetch', http)
+  showAccount()
+  const sheet = await screen.findByRole('dialog')
+  const create = () => within(sheet).getByRole('button', { name: 'Crea account' })
+  fireEvent.click(await within(sheet).findByRole('button', { name: 'Crea account' }))
+  const name = within(sheet).getByLabelText('Nome utente') as HTMLInputElement
+  const password = within(sheet).getByLabelText('Password (almeno 15 caratteri)') as HTMLInputElement
+  fireEvent.change(name, { target: { value: 'marco' } })
+  fireEvent.change(password, { target: { value: 'short' } })
+  expect(http).toHaveBeenCalledTimes(1)
+  fireEvent.click(create())
+  const message = await within(sheet).findByText(hint)
+  expect(password.getAttribute('aria-describedby')).toBe(message.id)
+  expect(document.activeElement).toBe(password)
+  expect(name.value).toBe('marco')
+  fireEvent.change(password, { target: { value: 'a very long password' } })
+  fireEvent.click(create())
+  expect(await within(sheet).findByText('Account creato. Sei già dentro!')).toBeTruthy()
+  expect(within(sheet).queryByText(hint)).toBeNull()
+})
