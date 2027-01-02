@@ -52,5 +52,11 @@
     "title": "Fuori copione",
     "subtitle": "Una domanda al volo o una penitenza a sorpresa",
     "rules": "Il giocatore indicato può rispondere ad alta voce o scoprire una penitenza. Se passa prende un punto. Saltare la manche è sempre gratuito."
+  },
+  {
+    "id": "propenso",
+    "title": "Chi è più propenso a…?",
+    "subtitle": "Votate in segreto. Chi si prende il titolo?",
+    "rules": "Scegli una persona, anche te. Chi riceve più voti prende un punto. In caso di parità si rivota tra i finalisti, poi si cambia domanda. Se resta un pareggio, un punto a testa. A intensità Intensa il mazzo piccante richiede il sì di tutti i maggiorenni e nessun minorenne al tavolo."
   }
 ]

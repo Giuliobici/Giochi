@@ -166,7 +166,7 @@ try {
   await cmd(host, 'card', { text: 'A'.repeat(121) }, 400)
   const custom = await cmd(host, 'card', { text: '@ imita un gatto' })
   assert.equal(custom.lobby.cardCount, 1)
-  const queue = ['eta', 'bugiardo', 'storia', 'bluff', 'copione', 'classico', 'bomba']
+  const queue = ['eta', 'bugiardo', 'storia', 'bluff', 'propenso', 'copione', 'classico', 'bomba']
   await cmd(host, 'configure', { mode: queue[0], rotation: queue.join(','), intensity: 'intense' })
   const read = async c => (await request(room, c)).data.panel
   for (const mode of queue) {
@@ -196,6 +196,20 @@ try {
         if (mode === 'bluff') assert.deepEqual(panel.lines, {})
         await play(c, Object.keys(panel.options)[0])
       }
+    } else if (mode === 'propenso') {
+      for (const [i,c] of clients.entries()) await play(c, i === 1 ? 'soft' : 'adult')
+      const options = Object.keys(state.panel.options)
+      assert.equal(options.length, 5)
+      const initial = state.panel.token
+      for (const [i,c] of clients.entries()) {
+        assert.deepEqual((await read(c)).lines, {})
+        await play(c, options[[0,0,1,1,2][i]])
+      }
+      assert.notEqual(state.panel.token, initial)
+      assert.deepEqual(Object.keys(state.panel.options).sort(), options.slice(0, 2).sort())
+      for (const c of clients) await play(c, options[1])
+      assert.deepEqual(state.panel.penalties, [options[1]])
+      assert.equal(state.panel.lines[options[1]], '5 voti')
     } else if (mode === 'storia') {
       const storyteller = owner('open')
       assert.equal(panels.filter(p => p.secret).length, 1)
@@ -225,7 +239,7 @@ try {
   for (const guest of guests) await cmd(guest, 'leave')
   await request(room, { ...host, status: 404 })
   await request('/account', { ...host, method: 'DELETE', body: { password } })
-  console.log('Five-client lobby, WebSocket privacy, reconnect, nine modes in one room and concurrent replay passed')
+  console.log('Five-client lobby, WebSocket privacy, reconnect, ten modes in one room and concurrent replay passed')
 } finally {
   for (const ws of sockets) ws.close()
 }
