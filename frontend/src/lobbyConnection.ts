@@ -122,7 +122,13 @@ export function decodeEvent(raw: string, code: string) {
 }
 
 export function mergeSnapshot(current: LobbySnapshot | null, next: LobbySnapshot): LobbySnapshot {
-  return !current || current.lobby.code !== next.lobby.code || next.lobby.version >= current.lobby.version ? next : current
+  if (!current || current.lobby.code !== next.lobby.code || next.lobby.version > current.lobby.version) return next
+  if (next.lobby.version < current.lobby.version) return current
+  // Only presence can change without a new committed lobby version.
+  return next.players.length === current.players.length && next.players.every((player,i) => {
+    const before = current.players[i]
+    return player.id === before.id && player.online === before.online && player.self === before.self && player.csrfToken === before.csrfToken
+  }) ? current : next
 }
 
 export function useLobbyConnection() {
@@ -137,7 +143,7 @@ export function useLobbyConnection() {
     setAccessLost(false)
     setSnapshot(current => mergeSnapshot(current, next))
     setRoomCode(next.lobby.code)
-    window.history.replaceState(null, '', inviteUrl(next.lobby.code))
+    if (invitedCode() !== next.lobby.code) window.history.replaceState(null, '', inviteUrl(next.lobby.code))
   }
 
   function exit() {
@@ -218,6 +224,7 @@ export function useLobbyConnection() {
           const next = decodeEvent(String(event.data), roomCode)
           retry = 0
           armWatchdog()
+          window.clearTimeout(grace)
           window.clearInterval(poll)
           poll = undefined
           request?.abort()
@@ -238,9 +245,10 @@ export function useLobbyConnection() {
     }
 
     setConnection('connecting')
-    fallback()
+    const grace = window.setTimeout(fallback, 1200)
     connect()
     return () => {
+      window.clearTimeout(grace)
       active = false
       socket?.close()
       request?.abort()

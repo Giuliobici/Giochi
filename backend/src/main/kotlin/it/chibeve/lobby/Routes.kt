@@ -21,13 +21,11 @@ import io.ktor.websocket.close
 import io.ktor.websocket.send
 import it.chibeve.lobby.application.LobbyResult
 import it.chibeve.lobby.application.LobbyService
-import it.chibeve.lobby.domain.LobbyStatus
-import it.chibeve.lobby.domain.Mode
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.readString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -35,7 +33,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 private const val ACCOUNT_COOKIE = "__Host-chibeve"
 private const val GUEST_PREFIX = "__Host-chibeve-guest"
@@ -78,6 +75,7 @@ internal fun Application.lobbyRoutes(
     service: LobbyService,
     origin: String,
 ) {
+    val signals = LobbySignals()
     val workers = Dispatchers.IO.limitedParallelism(4)
     routing {
         route("/api/v1/lobbies") {
@@ -118,6 +116,7 @@ internal fun Application.lobbyRoutes(
                         ),
                     )
                 }
+                if (result.status in 200..299) signals.changed(code)
                 call.reply(result)
             }
             get("/{code}") {
@@ -140,6 +139,7 @@ internal fun Application.lobbyRoutes(
                             break
                         }
                     }
+                val updates = signals.subscribe(code)
                 try {
                     while (isActive) {
                         val result = withContext(workers) { service.read(code, account, guest) }
@@ -147,20 +147,14 @@ internal fun Application.lobbyRoutes(
                             close(CloseReason(1008, "Lobby access expired"))
                             break
                         }
-                        val version =
-                            Json
-                                .parseToJsonElement(
-                                    result.body,
-                                ).jsonObject
-                                .getValue("lobby")
-                                .jsonObject
-                                .getValue("version")
-                                .jsonPrimitive.content
+                        val version = requireNotNull(result.view).lobby.version
                         send(Frame.Text("""{"protocolVersion":1,"type":"snapshot","version":$version,"data":${result.body}}"""))
-                        val bomb = result.view?.lobby?.let { it.settings.mode == Mode.BOMBA && it.status == LobbyStatus.PLAYING }
-                        delay(if (bomb == true) 500 else 2000)
+                        // Recheck identity and presence when idle, or wake at a private game deadline.
+                        val waitMs = result.deadline?.let { (it - System.currentTimeMillis()).coerceIn(1L, 8000L) } ?: 8000L
+                        withTimeoutOrNull(waitMs) { updates.receive() }
                     }
                 } finally {
+                    signals.unsubscribe(code, updates)
                     receiver.cancel()
                 }
             }
@@ -186,6 +180,7 @@ internal fun Application.lobbyRoutes(
                             commandId,
                         )
                     }
+                if (result.status in 200..299) signals.changed(code)
                 call.reply(result)
             }
         }
