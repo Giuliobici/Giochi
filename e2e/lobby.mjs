@@ -44,6 +44,28 @@ const guests = await Promise.all(Array.from({ length: 4 }, async (_, i) => {
 const clients = [host, ...guests]
 const sockets = new Set()
 
+// A photo: put by its owner, seen by the table, by nobody else, and gone when taken away.
+{
+  const bytes = (w, h) => Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 11, 8, h >> 8, h & 255, w >> 8, w & 255, 1, 1, 0x11, 0])
+  const put = (fields, status = 200) => request(room + '/photo', { ...guests[0], body: fields, key: randomUUID(), status })
+  const see = (path, cookie = '') => fetch(`http://127.0.0.1:${port}${path}`, { headers: { Cookie: cookie } })
+  await put({ image: bytes(5000, 5000).toString('base64') }, 400)
+  await put({ image: 'non è una foto' }, 400)
+  await put({ image: 'A'.repeat(60000) }, 413)
+  const photoOf = async () => (await request(room, host)).data.players.find(p => p.id === guests[0].id).photo
+  assert.equal(await photoOf(), undefined)
+  await put({ image: bytes(192, 192).toString('base64') })
+  const photo = await photoOf()
+  const seen = await see(photo, guests[1].cookie)
+  assert.equal(seen.status, 200)
+  assert.equal(seen.headers.get('content-type'), 'image/jpeg')
+  assert.deepEqual(Buffer.from(await seen.arrayBuffer()), bytes(192, 192))
+  assert.equal((await see(photo)).status, 403)
+  await put({})
+  assert.equal(await photoOf(), undefined)
+  assert.equal((await see(photo, guests[1].cookie)).status, 404)
+}
+
 async function waitFor(get, label, timeout = 16000) {
   const end = Date.now() + timeout
   do {
@@ -213,7 +235,15 @@ try {
         assert.equal(state.panel.source, undefined)
         await play(c, String(34 + i))
       }
-      if (mode === 'eta') assert.match(state.panel.source, /^https:\/\/www.wikidata.org\/wiki\/Q/)
+      if (mode === 'eta') {
+        assert.match(state.panel.source, /^https:\/\/www.wikidata.org\/wiki\/Q/)
+        const age = Number.parseInt(state.panel.prompt, 10)
+        const off = Object.entries(state.panel.lines).map(([id, value]) => [id, Math.abs(value - age)])
+        const best = Math.min(...off.map(([, d]) => d))
+        assert.deepEqual(state.panel.winners.toSorted(), off.filter(([, d]) => d === best).map(([id]) => id).sort())
+        assert.equal(state.panel.winners.length + state.panel.penalties.length, clients.length)
+        assert.equal(state.lobby.sips, best === 0 ? 2 : 1)
+      }
       else for (const c of clients) {
         const panel = await read(c)
         assert.ok(!panel.secret)

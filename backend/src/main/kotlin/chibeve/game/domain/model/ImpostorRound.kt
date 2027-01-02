@@ -88,6 +88,8 @@ internal data class ImpostorRound(
             hasVoted = viewer in votes,
             outcome = outcome.takeIf { finished },
             impostorId = impostor.takeIf { revealed },
+            penalties = losers(),
+            winners = if (revealed) players - losers().toSet() else emptyList(),
         )
     }
 }

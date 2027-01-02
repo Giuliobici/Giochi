@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import java.util.Base64
 import java.util.UUID
 
 /**
@@ -74,6 +75,12 @@ internal object CommandParser {
                 Action.Room(
                     LobbyCommand.Seats(
                         runCatching { text("order").split(",").map(UUID::fromString) }.getOrNull() ?: invalid("Posti non validi."),
+                    ),
+                )
+            "photo" ->
+                Action.Room(
+                    LobbyCommand.Photo(
+                        if ("image" !in fields) null else runCatching { Base64.getDecoder().decode(text("image")) }.getOrNull() ?: invalid("Foto non valida."),
                     ),
                 )
             "skip" -> Action.Room(LobbyCommand.Skip)

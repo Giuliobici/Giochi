@@ -19,6 +19,8 @@ internal class PanelView(
     val options: Map<String, String>,
     val lines: Map<String, String>,
     val penalties: List<String>,
+    val winners: List<String>,
+    val turn: String? = null,
 ) {
     companion object {
         fun of(panel: Panel) =
@@ -33,6 +35,8 @@ internal class PanelView(
                 options = panel.options,
                 lines = panel.lines.mapKeys { it.key.toString() },
                 penalties = panel.penalties.map { it.toString() },
+                winners = panel.winners.map { it.toString() },
+                turn = panel.turn?.toString(),
             )
     }
 }

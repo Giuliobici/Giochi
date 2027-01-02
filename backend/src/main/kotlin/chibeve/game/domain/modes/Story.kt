@@ -74,4 +74,8 @@ internal object Story : PartyMode {
             val wrong = votes.filterValues { it != card.last() }.keys.toList()
             end(if (wrong.size * 2 < votes.size)wrong + lead else wrong)
         }
+
+    override fun turn(round: Party) = round.lead.takeIf { round.stage == "play" }
+
+    override fun winners(round: Party) = round.players.filter { (it == round.lead || it in round.votes) && it !in round.loss }
 }

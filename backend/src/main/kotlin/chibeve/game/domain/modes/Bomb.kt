@@ -45,4 +45,6 @@ internal object Bomb : PartyMode {
                 else -> Panel(card.first(), "La bomba è in mano a {$lead}. Preparati!")
             }
         }
+
+    override fun turn(round: Party) = round.lead
 }

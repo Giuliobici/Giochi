@@ -58,4 +58,6 @@ internal object Bluff : PartyMode {
             if (votes.isEmpty()) return skipped()
             end(votes.filter { (p, i) -> choices[i.toInt()] != truth && !truth.equals(answers[p], true) }.keys.toList())
         }
+
+    override fun winners(round: Party) = round.players.filter { it in round.votes && it !in round.loss }
 }

@@ -1,7 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { mount } from "../../app/mount";
 import { Hand } from "../../game/ui/Hand";
 import { invitedCode } from "../domain/invite";
+import { withTablePhotos } from "../infrastructure/photos";
 import { useRoom, type Connection } from "../infrastructure/useRoom";
 import { JoinForm } from "../ui/JoinForm";
 import { HostSetup } from "../ui/HostSetup";
@@ -15,7 +16,9 @@ const LINE: Record<Connection, string> = {
 };
 
 function RoomPage({ code }: { code: string }) {
-  const { room, connection, outside, gone, busy, error, enter, command } = useRoom(code);
+  const { room: told, connection, outside, gone, busy, error, enter, command } = useRoom(code);
+  // on one phone the faces are the phone's, not the room's
+  const room = useMemo(() => (told?.lobby.shared ? { ...told, players: withTablePhotos(code, told.players) } : told), [told, code]);
   const status = room?.lobby.status;
   const host = room?.players.some((player) => player.self && player.host);
   useEffect(() => {

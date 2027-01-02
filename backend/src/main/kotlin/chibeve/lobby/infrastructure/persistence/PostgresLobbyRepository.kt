@@ -24,7 +24,8 @@ internal class PostgresLobbyRepository(
         val members =
             c
                 .prepareStatement(
-                    """SELECT id, display_name, is_ready OR local_seat, alcohol_enabled, local_seat OR last_seen_at>now()-interval '45 seconds', points
+                    """SELECT id, display_name, is_ready OR local_seat, alcohol_enabled, local_seat OR last_seen_at>now()-interval '45 seconds', points,
+                (SELECT p.id FROM player_photos p WHERE p.player_id=lobby_players.id) AS photo
                 FROM lobby_players WHERE lobby_id=? ORDER BY seat NULLS LAST, joined_at, id""",
                 ).use {
                     it.setObject(1, id)
@@ -39,6 +40,7 @@ internal class PostgresLobbyRepository(
                                         rows.getBoolean(4),
                                         rows.getBoolean(5),
                                         rows.getInt(6),
+                                        rows.getObject(7, UUID::class.java),
                                     ),
                                 )
                             }
@@ -178,6 +180,12 @@ internal class PostgresLobbyRepository(
                 c.execute("UPDATE lobby_players SET is_ready=false WHERE lobby_id=?", id)
             }
             is LobbyChange.Rename -> c.execute("UPDATE lobby_players SET display_name=? WHERE id=? AND lobby_id=?", change.name, change.playerId, id)
+            is LobbyChange.Photo -> {
+                c.execute("DELETE FROM player_photos WHERE player_id=?", change.playerId)
+                if (change.image != null) {
+                    c.execute("INSERT INTO player_photos(player_id, id, image) VALUES (?, ?, ?)", change.playerId, UUID.randomUUID(), change.image)
+                }
+            }
             is LobbyChange.TakeOver -> {
                 c.execute(
                     """UPDATE lobby_players h SET display_name=s.display_name, points=s.points, seat=s.seat, alcohol_enabled=s.alcohol_enabled
@@ -205,6 +213,16 @@ internal class PostgresLobbyRepository(
             id,
         )
     }
+
+    override fun photo(
+        id: UUID,
+        photo: UUID,
+    ): ByteArray? =
+        c.one(
+            "SELECT p.image FROM player_photos p JOIN lobby_players l ON l.id=p.player_id WHERE p.id=? AND l.lobby_id=?",
+            photo,
+            id,
+        ) { it.getBytes(1) }
 
     override fun completeRound(
         id: UUID,

@@ -16,6 +16,7 @@ export interface Name {
   name: string;
   seated?: boolean;
   points?: number;
+  photo?: string;
 }
 
 export interface Setup {
@@ -37,7 +38,7 @@ export function openingSetup({ lobby, players }: LobbySnapshot, kept: Setup | nu
   return {
     place,
     step: !place ? "place" : lobby.shared && players.length < MIN_PLAYERS ? "people" : begun ? "go" : "people",
-    names: lobby.shared ? players.map(({ id, name, points }) => ({ id, name, points, seated: true })) : [],
+    names: lobby.shared ? players.map(({ id, name, points, photo }) => ({ id, name, points, photo, seated: true })) : [],
     games: begun ? (lobby.rotation ?? lobby.mode).split(",") : [],
     intensity: lobby.intensity,
     random: Boolean(lobby.random),

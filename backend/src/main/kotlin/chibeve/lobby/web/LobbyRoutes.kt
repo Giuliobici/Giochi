@@ -17,6 +17,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.header
+import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -47,9 +48,12 @@ private suspend fun ApplicationCall.reply(outcome: LobbyOutcome) {
     respondText(outcome.body(), ContentType.Application.Json, if (outcome.created) HttpStatusCode.Created else HttpStatusCode.OK)
 }
 
+/** a photo of 40 kB in base64, and the rest of the command */
+private const val PHOTO_BODY = 56_000L
+
 /** the JSON object of a command, or the refusal of a body that is not one */
-private suspend fun ApplicationCall.fields(): JsonObject =
-    when (val bytes = boundedJson()) {
+private suspend fun ApplicationCall.fields(limit: Long = 8192): JsonObject =
+    when (val bytes = boundedJson(limit)) {
         RequestBytes.NotJson -> throw UnsupportedBody()
         RequestBytes.TooLarge -> throw TooLargeBody()
         is RequestBytes.Text ->
@@ -95,11 +99,20 @@ internal fun Route.lobbyRoutes(
             val code = call.lobbyCode() ?: throw LobbyNotFound(BAD_CODE)
             call.reply(withContext(workers) { lobby.read.execute(code, SessionCookie.read(call), GuestCookie.read(call, code)) })
         }
+        get("/{code}/photos/{photo}") {
+            val code = call.lobbyCode() ?: throw LobbyNotFound(BAD_CODE)
+            val photo = runCatching { UUID.fromString(call.parameters["photo"]) }.getOrNull() ?: throw LobbyNotFound("Foto non trovata.")
+            val image = withContext(workers) { lobby.photo.execute(code, SessionCookie.read(call), GuestCookie.read(call, code), photo) }
+            // another photo has another address; a lobby lasts 12 hours
+            call.response.header("Cache-Control", "private, max-age=43200, immutable")
+            call.response.header("X-Content-Type-Options", "nosniff")
+            call.respondBytes(image, ContentType.Image.JPEG)
+        }
         lobbyEvents(lobby, origin, workers, signals)
         post("/{code}/{action}") {
             if (call.request.headers["Origin"] != origin) throw LobbyForbidden("Origine non autorizzata.")
             val code = call.lobbyCode() ?: throw LobbyNotFound(BAD_CODE)
-            val data = call.fields()
+            val data = if (call.parameters["action"] == "photo") call.fields(PHOTO_BODY) else call.fields()
             val key = call.request.headers["Idempotency-Key"] ?: throw LobbyInvalid("ID comando mancante.")
             val commandId = runCatching { UUID.fromString(key) }.getOrNull() ?: throw LobbyInvalid("ID comando non valido.")
             val action = CommandParser.parse(call.parameters["action"].orEmpty(), data)

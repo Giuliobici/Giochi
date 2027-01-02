@@ -34,6 +34,11 @@ internal sealed interface LobbyCommand {
     /** wants to drop the round, or has thought better of it */
     data object Skip : LobbyCommand
 
+    /** one's own face at the table; null takes it away */
+    class Photo(
+        val image: ByteArray?,
+    ) : LobbyCommand
+
     data object Leave : LobbyCommand
 
     data object Start : LobbyCommand

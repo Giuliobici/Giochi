@@ -19,5 +19,14 @@ internal interface PartyMode {
         value: String,
     ): Party
 
+    /** who won a round that is over; nobody, in the games one can only lose */
+    fun winners(round: Party): List<UUID> = emptyList()
+
+    /** whether a round that is over costs twice */
+    fun doubled(round: Party): Boolean = false
+
+    /** whose move it is, when it is one person's. Everybody is shown this: never a secret role */
+    fun turn(round: Party): UUID? = null
+
     fun timeout(round: Party): Party = round.skipped()
 }

@@ -1,18 +1,22 @@
 import { Check } from "lucide-react";
+import { useState } from "react";
 import { modeOf } from "../../catalogue/domain/modes";
 import type { Command, LobbySnapshot } from "../domain/lobby";
 import { Leave } from "./Leave";
+import { PlayerSheet } from "./PlayerSheet";
 import { RoundTable } from "./RoundTable";
 
 /** A guest between two hands: who is there, and one button. */
-export function WaitingRoom({ room: { lobby, players }, busy, command }: { room: LobbySnapshot; busy: boolean; command: Command }) {
+export function WaitingRoom({ room, busy, command }: { room: LobbySnapshot; busy: boolean; command: Command }) {
+  const { lobby, players } = room;
+  const [picked, setPicked] = useState<string>();
   const self = players.find((player) => player.self)!;
   const ready = players.filter((player) => player.ready).length;
   const rotation = (lobby.rotation ?? lobby.mode).split(",").map((id) => modeOf(id)?.title);
   return (
     <section className="setup">
       <div className="setup-body" data-step="go">
-        <RoundTable players={players} showReady>
+        <RoundTable players={players} showReady onSelect={(id) => id === self.id && setPicked(id)}>
           <strong>{ready}/{players.length}</strong>
           <span>pronti</span>
         </RoundTable>
@@ -25,6 +29,7 @@ export function WaitingRoom({ room: { lobby, players }, busy, command }: { room:
         </button>
         <Leave lobby={lobby} command={command} />
       </footer>
+      {picked ? <PlayerSheet id={picked} room={room} command={command} onClose={() => setPicked(undefined)} /> : null}
     </section>
   );
 }

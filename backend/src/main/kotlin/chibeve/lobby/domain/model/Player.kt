@@ -9,4 +9,6 @@ internal data class Player(
     val alcohol: Boolean,
     val online: Boolean,
     val points: Int,
+    /** the id of their photo, if they have put one */
+    val photo: UUID? = null,
 )

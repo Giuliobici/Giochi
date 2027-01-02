@@ -82,4 +82,7 @@ internal object Liar : PartyMode {
             val top = counts.filterValues { it == counts.values.max() }.keys.singleOrNull()
             end(if (top == lead.toString()) listOf(lead) else players - lead)
         }
+
+    // no `turn`: the first of the round is the liar
+    override fun winners(round: Party) = round.players - round.loss.toSet()
 }

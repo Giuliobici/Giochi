@@ -33,7 +33,15 @@ internal data class Party(
     override fun view(viewer: UUID): Panel {
         valid(viewer in players)
         val panel = if (stage == "skip") Panel("Manche saltata") else module.panel(this, viewer)
-        return panel.copy(finished = finished, penalties = loss, token = token)
+        val done = stage == "done"
+        return panel.copy(
+            finished = finished,
+            penalties = loss,
+            winners = if (done) module.winners(this) else emptyList(),
+            doubled = done && module.doubled(this),
+            turn = if (finished) null else module.turn(this),
+            token = token,
+        )
     }
 
     override fun tick(now: Long): Party = if (!finished && now >= deadline) module.timeout(this) else this

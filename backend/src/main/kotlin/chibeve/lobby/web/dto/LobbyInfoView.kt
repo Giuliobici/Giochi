@@ -1,6 +1,7 @@
 package chibeve.lobby.web.dto
 
 import chibeve.game.domain.model.Mode
+import chibeve.game.domain.model.Panel
 import chibeve.game.domain.rules.modules
 import chibeve.game.domain.rules.sips
 import chibeve.lobby.domain.model.LobbyStatus
@@ -45,7 +46,7 @@ internal class LobbyInfoView(
                 passTo = view.passTo?.toString(),
                 cardCount = lobby.cards.size,
                 rules = lobby.rules,
-                sips = sips(lobby.settings.mode, lobby.settings.intensity),
+                sips = sips(lobby.settings.mode, lobby.settings.intensity, doubled = (view.game as? Panel)?.doubled == true),
                 skip = SkipView.of(view).takeIf { lobby.status == LobbyStatus.PLAYING },
             )
         }

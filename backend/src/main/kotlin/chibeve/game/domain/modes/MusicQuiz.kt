@@ -55,4 +55,8 @@ internal object MusicQuiz : PartyMode {
             val solution = key(card.last())
             end(players.filter { it != lead && key(answers[it].orEmpty()) != solution })
         }
+
+    override fun turn(round: Party) = round.lead.takeIf { round.stage == "play" }
+
+    override fun winners(round: Party) = round.players.filter { it in round.answers && it !in round.loss }
 }

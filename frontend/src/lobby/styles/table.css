@@ -12,6 +12,12 @@
 }
 .table-top strong { font-family: var(--font-condensed); font-weight: var(--heading-weight); font-size: 1.7rem; line-height: 1.05; }
 .table-top > .lucide { width: 34px; height: 34px; }
+/* the way the turn goes: clockwise, as the seats are ordered */
+.table-round { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.table-round path { fill: none; stroke: var(--text); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.table-turn { display: grid; }
+.table-turn strong { overflow-wrap: anywhere; }
+.table[data-crowded] .table-turn strong { font-size: 1.05rem; }
 .table ul { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
 .table li { position: absolute; transform: translate(-50%, -50%); transition: left 0.22s ease, top 0.22s ease; }
 .table li[data-held] { transition: none; z-index: 2; }
@@ -46,15 +52,28 @@ button.seat[data-movable] { touch-action: none; cursor: grab; }
 .seat[data-tint="4"] { --seat: var(--mode-bugiardo); }
 .seat[data-tint="5"] { --seat: var(--mode-storia); }
 .seat-face .lucide { position: absolute; width: 22px; height: 22px; padding: 3px; border-radius: 50%; background: var(--panel); border: 2px solid var(--line); }
+.seat-face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; pointer-events: none; }
+.seat-face .seat-photo { top: -7px; right: -9px; }
 .seat-face .seat-host { top: -9px; left: -7px; background: var(--segnale); color: var(--segnale-ink); }
 .seat-face .seat-state { right: -7px; bottom: -5px; }
 .seat[data-ready] .seat-face { border-color: var(--good); }
 .seat[data-ready] .seat-state { background: var(--good); border-color: var(--good); color: var(--panel); }
 .seat[data-offline] { color: var(--muted); }
 .seat[data-offline] .seat-face { opacity: 0.6; border-style: dashed; }
-.seat[data-active] .seat-face, .seat[data-target] .seat-face { outline: 4px solid var(--autostrada); outline-offset: 2px; }
+.seat[data-target] .seat-face { outline: 4px solid var(--autostrada); outline-offset: 2px; }
 .seat-name { max-width: 100%; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .seat-points { font-size: 0.78rem; }
+.table[data-crowded] .table-top { inset: 29%; }
 .table[data-crowded] .seat { width: 70px; }
 .table[data-crowded] .seat-face { width: 44px; height: 44px; font-size: 1rem; }
 @media (max-width: 420px) { .seat-face { width: 46px; height: 46px; } button.seat { width: 70px; } .table-top strong { font-size: 1.3rem; } }
+/* whose turn it is: seen from across the room */
+.table li[data-active] { z-index: 1; }
+button.seat[data-active], .table[data-crowded] .seat[data-active] { width: 100px; font-size: 1rem; }
+.seat[data-active] .seat-face, .table[data-crowded] .seat[data-active] .seat-face {
+  width: 78px; height: 78px; font-size: 1.8rem; background: var(--autostrada); color: var(--autostrada-ink);
+  animation: turn-ring 1.3s ease-out infinite;
+}
+.seat[data-active] .seat-name { padding: 1px 10px; border-radius: 999px; background: var(--autostrada); color: var(--autostrada-ink); }
+.table[data-crowded] .seat[data-active] .seat-face { width: 64px; height: 64px; font-size: 1.5rem; }
+@keyframes turn-ring { from { box-shadow: 0 0 0 0 var(--autostrada); } to { box-shadow: 0 0 0 16px transparent; } }

@@ -16,6 +16,8 @@ internal class ImpostorView(
     val hasVoted: Boolean,
     val outcome: String? = null,
     val impostorId: String? = null,
+    val penalties: List<String>,
+    val winners: List<String>,
 ) {
     companion object {
         fun of(view: RoundView) =
@@ -30,6 +32,8 @@ internal class ImpostorView(
                 hasVoted = view.hasVoted,
                 outcome = view.outcome?.name?.lowercase(),
                 impostorId = view.impostorId?.toString(),
+                penalties = view.penalties.map { it.toString() },
+                winners = view.winners.map { it.toString() },
             )
     }
 }

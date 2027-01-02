@@ -38,6 +38,8 @@
 
 .names { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .names li { font-weight: 700; }
+.names li:has(.photo-pick) { display: flex; align-items: center; gap: 8px; padding: 3px 3px 3px 4px; background: var(--panel); border: var(--border-w) solid var(--line); border-radius: 999px; }
+.names li:has(.photo-pick) button { padding: 8px; border: 0; box-shadow: none; background: none; }
 .names li:not(:has(button)) { padding: 7px 14px; background: var(--panel); border: var(--border-w) solid var(--line); border-radius: 999px; }
 .names button { padding: 8px 12px 8px 16px; border-radius: 999px; }
 
@@ -52,3 +54,13 @@ button.mode-chip[aria-pressed="true"] { background: var(--mode-surface); box-sha
 .choice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; font-weight: 600; }
 .choice .tabs { flex-wrap: nowrap; }
 .choice .tabs button { padding: 6px 11px; font-size: 0.9rem; }
+
+/* --- a face, or the camera that waits for one --- */
+.photo-pick { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin: 0; border-radius: 50%; border: 2px dashed var(--muted); background: var(--panel-2); color: var(--text); cursor: pointer; overflow: hidden; }
+.photo-pick:has(img) { border-style: solid; border-color: var(--line); }
+.photo-pick:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.photo-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.photo-pick img { width: 100%; height: 100%; object-fit: cover; }
+.photo-pick[data-large] { width: 120px; height: 120px; margin: 6px auto; border-width: 3px; }
+.photo-pick[data-large] .lucide { width: 44px; height: 44px; }
+.photo-drop, .room-door button.photo-drop { display: flex; width: fit-content; margin: 10px auto 14px; text-align: center; }

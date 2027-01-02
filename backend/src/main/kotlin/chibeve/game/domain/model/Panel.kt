@@ -13,5 +13,10 @@ internal data class Panel(
     val source: String? = null,
     val finished: Boolean = false,
     val penalties: List<UUID> = emptyList(),
+    val winners: List<UUID> = emptyList(),
+    /** whoever loses pays twice */
+    val doubled: Boolean = false,
+    /** whose move it is, in the games where it is one person's: public, so never a secret role */
+    val turn: UUID? = null,
     val token: String = "",
 ) : Projection

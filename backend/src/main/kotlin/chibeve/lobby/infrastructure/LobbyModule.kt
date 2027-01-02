@@ -3,6 +3,7 @@ package chibeve.lobby.infrastructure
 import chibeve.lobby.application.CreateLobby
 import chibeve.lobby.application.JoinLobby
 import chibeve.lobby.application.ReadLobby
+import chibeve.lobby.application.ReadPhoto
 import chibeve.lobby.application.RunCommand
 import chibeve.lobby.application.Snapshots
 import chibeve.lobby.application.SweepLobbies
@@ -15,6 +16,7 @@ internal class LobbyModule(
     val create: CreateLobby,
     val join: JoinLobby,
     val read: ReadLobby,
+    val photo: ReadPhoto,
     val command: RunCommand,
     val sweep: SweepLobbies,
 ) {
@@ -29,6 +31,7 @@ internal class LobbyModule(
                 CreateLobby(snapshots, CryptoSecrets),
                 JoinLobby(snapshots, CryptoSecrets),
                 ReadLobby(snapshots),
+                ReadPhoto(snapshots),
                 RunCommand(snapshots, CryptoSecrets),
                 SweepLobbies(unit),
             )

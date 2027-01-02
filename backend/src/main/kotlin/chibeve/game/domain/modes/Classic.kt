@@ -68,4 +68,6 @@ internal object Classic : PartyMode {
             val counts = votes.values.groupingBy { it }.eachCount()
             end(players.filter { counts[it.toString()] == counts.values.max() })
         }
+
+    override fun turn(round: Party) = round.lead.takeUnless { round.card.first() in setOf("Voto", "Non ho mai") }
 }

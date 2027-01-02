@@ -10,9 +10,14 @@ export interface Player {
   self: boolean;
   online: boolean;
   points?: number;
+  /** an address of this site, or the picture itself when it has never left the phone */
+  photo?: string;
   /** on oneself only: sent back with every command */
   csrfToken?: string;
 }
+
+/** whoever can be drawn at a table */
+export type Seated = Pick<Player, "id" | "name"> & Partial<Player>;
 
 /** a hand of Impostore */
 export interface GameView {
@@ -27,6 +32,9 @@ export interface GameView {
   hasVoted: boolean;
   outcome?: "impostor" | "group" | "skipped";
   impostorId?: string;
+  /** both empty until the end */
+  penalties: string[];
+  winners: string[];
 }
 
 /** a hand of any other game: a card, and what this player may do with it */
@@ -41,6 +49,10 @@ export interface Panel {
   options: Record<string, string>;
   lines: Record<string, string>;
   penalties: string[];
+  /** empty in the games one can only lose */
+  winners: string[];
+  /** whose move it is, when it is one person's */
+  turn?: string;
   finished: boolean;
 }
 

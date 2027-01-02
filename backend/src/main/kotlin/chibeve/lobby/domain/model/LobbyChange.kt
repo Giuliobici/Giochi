@@ -57,6 +57,11 @@ internal sealed interface LobbyChange {
         val name: String,
     ) : LobbyChange
 
+    class Photo(
+        val playerId: UUID,
+        val image: ByteArray?,
+    ) : LobbyChange
+
     data object Close : LobbyChange
 
     data object Start : LobbyChange

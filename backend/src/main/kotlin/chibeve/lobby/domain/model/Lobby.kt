@@ -6,6 +6,7 @@ import chibeve.lobby.domain.error.LobbyConflict
 import chibeve.lobby.domain.error.LobbyForbidden
 import chibeve.lobby.domain.error.LobbyInvalid
 import chibeve.lobby.domain.error.LobbyNotFound
+import chibeve.lobby.domain.rules.checkedPhoto
 import java.util.UUID
 
 // Aggregate root. Players are in the order they sit; until the host arranges them, oldest first.
@@ -124,6 +125,11 @@ internal data class Lobby(
                 val present = players.filter { it.online || it.id == actor }.map { it.id }
                 // one phone is one finger: the table has agreed aloud
                 LobbyChange.Skip(votes, passed = shared || votes.count { it in present } >= skipsNeeded)
+            }
+            is LobbyCommand.Photo -> {
+                // there the photos stay on the phone, with the names
+                if (shared) throw LobbyConflict("Con un solo telefono le foto restano sul telefono.")
+                LobbyChange.Photo(actor, command.image?.let(::checkedPhoto))
             }
             LobbyCommand.Leave -> {
                 val remaining = players.filterNot { it.id == actor }

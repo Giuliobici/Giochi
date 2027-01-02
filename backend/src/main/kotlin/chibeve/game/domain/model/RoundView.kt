@@ -13,4 +13,6 @@ internal data class RoundView(
     val hasVoted: Boolean,
     val outcome: RoundOutcome?,
     val impostorId: UUID?,
+    val penalties: List<UUID>,
+    val winners: List<UUID>,
 ) : Projection

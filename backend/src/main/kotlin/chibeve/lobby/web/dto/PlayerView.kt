@@ -15,6 +15,8 @@ internal class PlayerView(
     val points: Int,
     val host: Boolean,
     val self: Boolean,
+    /** where their photo is, for who is at this table */
+    val photo: String? = null,
     val csrfToken: String? = null,
 ) {
     companion object {
@@ -33,6 +35,7 @@ internal class PlayerView(
                 points = player.points,
                 host = player.id == view.lobby.hostId,
                 self = self,
+                photo = player.photo?.takeUnless { view.lobby.shared }?.let { "/api/v1/lobbies/${view.lobby.code}/photos/$it" },
                 csrfToken = view.actor.csrf.takeIf { self },
             )
         }

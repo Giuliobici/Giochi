@@ -56,4 +56,6 @@ internal object OffScript : PartyMode {
                 )
             }
         }
+
+    override fun turn(round: Party) = round.lead
 }

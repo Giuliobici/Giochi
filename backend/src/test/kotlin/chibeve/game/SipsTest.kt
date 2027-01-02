@@ -13,7 +13,12 @@ class SipsTest {
         for (mode in Mode.entries) {
             val costs = Intensity.entries.map { sips(mode, it) }
             assertTrue(costs.all { it in 1..5 })
-            assertEquals(costs.sorted().distinct(), costs)
+            if (mode in setOf(Mode.STIMA, Mode.ETA)) {
+                assertEquals(listOf(1, 1, 1), costs)
+            } else {
+                assertEquals(costs.sorted().distinct(), costs)
+            }
         }
+        assertEquals(2, sips(Mode.ETA, Intensity.INTENSE, doubled = true))
     }
 }

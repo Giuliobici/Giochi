@@ -25,6 +25,7 @@ class PartyTest {
         assertEquals(r, restore(r.encode()))
         val end = (1..4).fold(r) { state, i -> state.play(i, "384400") }
         assertEquals(listOf(ids.first()), end.losers())
+        assertEquals(ids.drop(1), end.view(ids.first()).winners)
         assertEquals(5, end.view(ids.first()).lines.size)
     }
 }

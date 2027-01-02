@@ -14,6 +14,18 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    id: "2027-01-02-calici",
+    date: "2027-01-02",
+    version: "0.29",
+    title: "Chi vince, chi beve",
+    items: [
+      "Al tavolo ci sono le facce: tocca la macchina fotografica e metti la tua foto. La vede solo chi è nella stanza, e si cancella con lei.",
+      "A fine manche vedi subito chi ha vinto e, accanto a ogni nome, tanti calici quanti sono i sorsi da bere.",
+      "Stima e Guess the Age: vince chi si avvicina di più, gli altri bevono un sorso. Con la risposta esatta gli altri ne bevono due.",
+      "Sul tavolo le frecce mostrano il giro, e chi tocca è grande e colorato.",
+    ],
+  },
+  {
     id: "2027-01-02-passi",
     date: "2027-01-02",
     version: "0.28",

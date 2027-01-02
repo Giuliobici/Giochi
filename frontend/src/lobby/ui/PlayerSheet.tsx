@@ -1,11 +1,29 @@
-import { Crown, UserX } from "lucide-react";
+import { Crown, Trash2, UserX } from "lucide-react";
 import { Dialog } from "../../shared/ui/Dialog";
 import type { Command, LobbySnapshot } from "../domain/lobby";
+import { keepMyPhoto, photoFields } from "../infrastructure/photos";
+import { PhotoPick } from "./PhotoPick";
 
-/** What the host may do about somebody at the table, at any time. */
+/** A tap on somebody at the table: on oneself, one's photo; on another, what the host may do about them. */
 export function PlayerSheet({ id, room: { lobby, players }, command, onClose }: { id?: string; room: LobbySnapshot; command: Command; onClose: () => void }) {
   const player = players.find((one) => one.id === id);
-  if (!player || (player.self && !lobby.shared)) return null;
+  if (!player) return null;
+  if (player.self && !lobby.shared) {
+    const put = (photo?: string) => {
+      keepMyPhoto(photo);
+      onClose();
+      void command("photo", photoFields(photo));
+    };
+    return (
+      <Dialog title="La tua foto" onCancel={onClose} footer={false} onSubmit={async () => {}}>
+        <div className="stack">
+          <PhotoPick large label="Scegli la tua foto" photo={player.photo} onPick={put} />
+          <p className="hint">La vede solo chi è in questa stanza, e si cancella con lei.</p>
+          {player.photo ? <button type="button" className="ghost wide" onClick={() => put()}><Trash2 aria-hidden /> Togli la foto</button> : null}
+        </div>
+      </Dialog>
+    );
+  }
 
   // closed at once: what the server makes of it shows on the table
   function act(action: string) {

@@ -17,9 +17,11 @@ internal open class Numbers(
     ): Panel =
         with(round) {
             if (finished) {
-                Panel(card[0], card[1] + " " + card[2], lines = answers, source = card[3])
+                // the answer large, the question under it, the guesses from the nearest
+                val near = answers.entries.sortedBy { distances(round)[it.key] }.associate { it.toPair() }
+                Panel(card[1] + " " + card[2], card[0], lines = near, source = card[3])
             } else {
-                Panel(card[0], "${answers.size}/${players.size} risposte · ${card[2]}", input = if (player in answers)null else "number")
+                Panel(card[0], "${answers.size}/${players.size} risposte · ${card[2]} · se è esatta, gli altri bevono doppio", input = if (player in answers)null else "number")
             }
         }
 
@@ -35,12 +37,18 @@ internal open class Numbers(
             if (updated.answers.size == players.size) timeout(updated) else updated
         }
 
+    /** the nearest wins, more than one if they tie; everybody else pays, also who never answered */
     override fun timeout(round: Party): Party =
         with(round) {
-            if (answers.size < 2)return skipped()
-            val target = card[1].toLong()
-            val delta = answers.mapValues { abs(it.value.toLong() - target) }
-            val tolerance = if (card[2] == "anni")0.0 else target * 0.03
-            end(delta.filterValues { it > tolerance && it == delta.values.max() }.keys.toList())
+            if (answers.size < 2) return skipped()
+            val best = distances(this).values.min()
+            end(players.filter { distances(this)[it] != best })
         }
+
+    override fun winners(round: Party) = round.players - round.loss.toSet()
+
+    /** the exact answer makes the others pay double */
+    override fun doubled(round: Party) = distances(round).values.minOrNull() == 0L
+
+    private fun distances(round: Party) = round.answers.mapValues { abs(it.value.toLong() - round.card[1].toLong()) }
 }

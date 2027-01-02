@@ -17,6 +17,9 @@ export function Hand({ room, busy, command }: { room: LobbySnapshot; busy: boole
   const host = players.find((player) => player.self)?.host || lobby.shared;
   const [picked, setPicked] = useState<string>();
   const playing = lobby.status === "playing";
+  // on one phone, whoever is holding it; then the one person the game waits for
+  const active = !playing ? undefined : lobby.passTo ?? (lobby.shared ? players.find((player) => player.self)?.id : panel?.turn ?? game?.starterId);
+  const mine = !lobby.shared && players.find((player) => player.id === active)?.self;
 
   return (
     <>
@@ -52,9 +55,9 @@ export function Hand({ room, busy, command }: { room: LobbySnapshot; busy: boole
         <Leave lobby={lobby} command={command} />
       </div>
 
-      <RoundTable players={players} shared={lobby.shared} hint={host ? "Tocca un nome per farlo uscire" : undefined} onSelect={host ? setPicked : undefined} active={lobby.passTo ?? game?.starterId}>
+      <RoundTable players={players} shared={lobby.shared} hint={host ? "Tocca un nome per farlo uscire" : undefined} onSelect={(id) => (host || players.find((player) => player.id === id)?.self) && setPicked(id)} active={active}>
         <ModeIcon id={lobby.mode} />
-        <span>Meno punti,<br />meglio è</span>
+        {active ? <span className="table-turn">{game && !lobby.shared ? "Comincia" : "Tocca a"}<strong>{mine ? "te!" : nameOf(players, active)}</strong></span> : <span>Meno punti,<br />meglio è</span>}
       </RoundTable>
       {picked ? <PlayerSheet id={picked} room={room} command={command} onClose={() => setPicked(undefined)} /> : null}
     </>

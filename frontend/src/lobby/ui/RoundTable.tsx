@@ -1,6 +1,6 @@
-import { ArrowLeftRight, Check, Crown, GripHorizontal, Plus, WifiOff } from "lucide-react";
+import { ArrowLeftRight, Camera, Check, Crown, GripHorizontal, Plus, WifiOff } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import type { Player } from "../domain/lobby";
+import type { Seated } from "../domain/lobby";
 import { angleOf, dropAt, dropped, type Drop } from "../domain/seating";
 
 /** how far a finger may slip and still be tapping */
@@ -18,7 +18,24 @@ const spot = (i: number, own: number, n: number) => {
   return { left: `${50 + 39 * Math.sin(angle)}%`, top: `${50 - 39 * Math.cos(angle)}%` };
 };
 
-export type Seated = Pick<Player, "id" | "name"> & Partial<Player>;
+/** between each chair and the next, an arrow: the way the turn goes */
+function Round({ own, n }: { own: number; n: number }) {
+  // as long as the gap allows: from six people on, short and close to the middle, clear of the names
+  const half = n > 5 ? 6.5 : Math.min(24, 105 / n);
+  const R = n > 7 ? 25.5 : n > 5 ? 28.8 : 30;
+  const head = n > 5 ? 1.9 : 2.6;
+  const at = (degrees: number, r = R) => {
+    const a = (degrees * Math.PI) / 180;
+    return `${(50 + r * Math.sin(a)).toFixed(2)} ${(50 - r * Math.cos(a)).toFixed(2)}`;
+  };
+  return (
+    <svg className="table-round" viewBox="0 0 100 100" aria-hidden>
+      {Array.from({ length: n }, (_, i) => (
+        <path key={i} transform={`rotate(${angleOf(i + 0.5, own, n)} 50 50)`} d={`M${at(-half)}A${R} ${R} 0 0 1 ${at(half)}M${at(half - head * 2, R - head)}L${at(half)}L${at(half - head * 2, R + head)}`} />
+      ))}
+    </svg>
+  );
+}
 
 /**
  * The people of a room round a table, oneself at the bottom. With `onReorder`
@@ -101,13 +118,14 @@ export function RoundTable({ players, shared, showReady, active, hint, children,
     <div className="table-wrap">
       <div className="table" ref={table} data-crowded={n > 7 || undefined}>
         <div className="table-top">{children}</div>
+        {n > 2 ? <Round own={own} n={n} /> : null}
         <ul>
           {players.map((player, i) => {
             const held = i === from;
             const target = drop?.kind === "swap" && drop.with === i;
             const state = player.online === false ? "offline" : showReady ? (player.ready ? "pronto" : "non ancora pronto") : "";
             return (
-              <li key={player.id} style={held ? { left: `calc(50% + ${drag!.x}px)`, top: `calc(50% + ${drag!.y}px)` } : spot(i, own, n)} data-held={held || undefined}>
+              <li key={player.id} style={held ? { left: `calc(50% + ${drag!.x}px)`, top: `calc(50% + ${drag!.y}px)` } : spot(i, own, n)} data-held={held || undefined} data-active={player.id === active || undefined}>
                 <button
                   type="button"
                   className="seat"
@@ -131,7 +149,8 @@ export function RoundTable({ players, shared, showReady, active, hint, children,
                   }}
                 >
                   <span className="seat-face" aria-hidden>
-                    {initials(player.name)}
+                    {player.photo ? <img src={player.photo} alt="" draggable={false} /> : initials(player.name)}
+                    {player.self && !shared && !player.photo && onSelect ? <Camera className="seat-photo" /> : null}
                     {player.host && !shared ? <Crown className="seat-host" /> : null}
                     {target ? <ArrowLeftRight className="seat-state" />
                       : player.online === false ? <WifiOff className="seat-state" />

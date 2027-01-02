@@ -1,9 +1,10 @@
 import { Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { MAX_PLAYERS, refusalOf, type Name } from "../domain/setup";
+import { PhotoPick } from "./PhotoPick";
 
 /** One phone: who is at the table. Nothing leaves the phone until they start. */
-export function NamesStep({ names, onChange }: { names: Name[]; onChange: (names: Name[]) => void }) {
+export function NamesStep({ names, onChange }: { names: Name[]; /** from the names as they are THEN: a photo takes a moment, and others are typed meanwhile */ onChange: (change: (names: Name[]) => Name[]) => void }) {
   const [name, setName] = useState("");
   const [refusal, setRefusal] = useState("");
   const field = useRef<HTMLInputElement>(null);
@@ -19,7 +20,8 @@ export function NamesStep({ names, onChange }: { names: Name[]; onChange: (names
           setRefusal(no);
           field.current?.focus();
           if (no) return;
-          onChange([...names, { id: crypto.randomUUID(), name: clean }]);
+          const added = { id: crypto.randomUUID(), name: clean };
+          onChange((now) => [...now, added]);
           setName("");
         }}
       >
@@ -48,8 +50,10 @@ export function NamesStep({ names, onChange }: { names: Name[]; onChange: (names
       <ul className="names">
         {names.map((one) => (
           <li key={one.id}>
-            <button type="button" className="ghost" aria-label={`Togli ${one.name}`} onClick={() => onChange(names.filter((other) => other.id !== one.id))}>
-              {one.name} <X aria-hidden />
+            <PhotoPick label={`Foto di ${one.name}`} photo={one.photo} onPick={(photo) => onChange((now) => now.map((other) => (other.id === one.id ? { ...other, photo } : other)))} />
+            {one.name}
+            <button type="button" className="ghost" aria-label={`Togli ${one.name}`} onClick={() => onChange((now) => now.filter((other) => other.id !== one.id))}>
+              <X aria-hidden />
             </button>
           </li>
         ))}

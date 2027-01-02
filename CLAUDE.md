@@ -155,7 +155,7 @@ Each of these is the kind of thing that gets "fixed" by mistake.
     (`lobby_players.seat`, arranged by the host) and a round keeps that order
     from a random first: the bomb goes to one's neighbour. So the FIRST player
     is public, and a role dealt to `players.first()` must not be shown by the
-    order of a list (`Liar` sorts its options for this).
+    order of a list (`Liar` sorts its options for this), nor by `PartyMode.turn`.
 11. **Dropping a round takes a majority** of who is online
     (`Lobby.skipsNeeded`); on a shared phone one tap is enough. Nobody pays.
 12. **Impostore and Chi sta mentendo? are spoken.** No text field there: the
@@ -177,7 +177,11 @@ Each of these is the kind of thing that gets "fixed" by mistake.
 18. **The database address comes from `DatabaseConfig`, and from nowhere
     else.** `DATABASE_URL` first (an invalid one stops the start: never a
     silent fall back), the discrete `DB_*` after; no credential in a log line.
-19. **A test that has not been seen failing is not a test.** When a rule
+19. **A photo is a face: as few copies as possible.** Cut and re-drawn on the
+    phone (so no EXIF), one row in `player_photos` that dies with the player,
+    readable by the same table only, never in a log or a snapshot (which
+    carries its address). On one phone it never reaches the server.
+20. **A test that has not been seen failing is not a test.** When a rule
     above gets a test, break the code on purpose and watch it go red.
 
 ## The pages

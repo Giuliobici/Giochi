@@ -17,13 +17,14 @@ export function decodeSnapshot(value: unknown): LobbySnapshot {
       !Number.isSafeInteger(lobby.version) || typeof lobby.hostPlayerId !== "string") throw new Error("Lobby non valida");
   for (const player of value.players) {
     if (!record(player) || typeof player.id !== "string" || typeof player.name !== "string" ||
-        ["ready", "alcohol", "host", "self", "online"].some((key) => typeof player[key] !== "boolean")) throw new Error("Giocatore non valido");
+        ["ready", "alcohol", "host", "self", "online"].some((key) => typeof player[key] !== "boolean") ||
+        (player.photo !== undefined && !String(player.photo).startsWith("/api/v1/lobbies/"))) throw new Error("Giocatore non valido");
   }
   if (value.players.filter((player) => player.self).length !== 1) throw new Error("Identità non valida");
   if (game !== undefined && (!record(game) || !["talk", "vote", "guess", "result"].includes(String(game.phase)) ||
-      !["impostor", "civilian"].includes(String(game.role)))) throw new Error("Manche non valida");
+      !["impostor", "civilian"].includes(String(game.role)) || !Array.isArray(game.penalties) || !Array.isArray(game.winners))) throw new Error("Manche non valida");
   if (panel !== undefined && (!record(panel) || typeof panel.prompt !== "string" || typeof panel.token !== "string" ||
-      typeof panel.finished !== "boolean" || !record(panel.options) || !record(panel.lines) || !Array.isArray(panel.penalties) ||
+      typeof panel.finished !== "boolean" || !record(panel.options) || !record(panel.lines) || !Array.isArray(panel.penalties) || !Array.isArray(panel.winners) ||
       (panel.source !== undefined && !String(panel.source).startsWith("https://")))) throw new Error("Carta non valida");
   return value as unknown as LobbySnapshot;
 }

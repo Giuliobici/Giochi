@@ -4,6 +4,7 @@ import { modeOf } from "../../catalogue/domain/modes";
 import type { Command, LobbySnapshot } from "../domain/lobby";
 import { MIN_PLAYERS, STEPS, openingSetup, type Place, type Setup, type Step } from "../domain/setup";
 import { keepSetup, readSetup } from "../infrastructure/keptSetup";
+import { keepTablePhotos, myPhoto, photoFields } from "../infrastructure/photos";
 import { Choice } from "./Choice";
 import { GamesStep } from "./GamesStep";
 import { Invite } from "./Invite";
@@ -30,6 +31,11 @@ export function HostSetup({ room, busy, command }: { room: LobbySnapshot; busy: 
   // the order just dropped, until the room says the same
   const [order, setOrder] = useState<string[] | null>(null);
   useEffect(() => keepSetup(lobby.code, setup), [lobby.code, setup]);
+
+  // the faces round one phone stay on it: the room is told the names only
+  useEffect(() => {
+    if (setup.place === "phone" && setup.names.length) keepTablePhotos(lobby.code, setup.names);
+  }, [lobby.code, setup.place, setup.names]);
 
   const { step, place, names, games, intensity, random } = setup;
   const phone = place === "phone";
@@ -73,13 +79,17 @@ export function HostSetup({ room, busy, command }: { room: LobbySnapshot; busy: 
             <button type="button" className="ghost" onClick={() => change({ place: "phone", step: "people" })}>
               <Smartphone aria-hidden /><strong>Un solo telefono</strong><span>Ve lo passate a turno</span>
             </button>
-            <button type="button" className="ghost" onClick={() => change({ place: "many", step: "people" })}>
+            <button type="button" className="ghost" onClick={() => {
+              change({ place: "many", step: "people" });
+              const mine = myPhoto();
+              if (mine && !players.find((player) => player.self)?.photo) void command("photo", photoFields(mine));
+            }}>
               <UsersRound aria-hidden /><strong>Ognuno con il suo</strong><span>Entrano con un codice</span>
             </button>
           </div>
         ) : null}
 
-        {step === "people" ? phone ? <NamesStep names={names} onChange={(next) => change({ names: next })} /> : (
+        {step === "people" ? phone ? <NamesStep names={names} onChange={(next) => setSetup((now) => ({ ...now, names: next(now.names) }))} /> : (
           <>
             <Invite code={lobby.code} />
             <ul className="names" aria-label="Al tavolo">{players.map((player) => <li key={player.id}>{player.self ? "Tu" : player.name}</li>)}</ul>

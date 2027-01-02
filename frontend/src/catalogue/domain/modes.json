@@ -9,7 +9,7 @@
     "id": "stima",
     "title": "Stima",
     "subtitle": "Altezze, anni, distanze. Chi si avvicina di più?",
-    "rules": "Scrivete la vostra stima in segreto. Chi si allontana di più dalla risposta corretta paga. Nessun punto di penalità entro il 3% dal valore giusto."
+    "rules": "Scrivete la vostra stima in segreto. Vince chi si avvicina di più, gli altri bevono un sorso. Se qualcuno indovina il numero esatto, gli altri ne bevono due."
   },
   {
     "id": "bomba",
@@ -45,7 +45,7 @@
     "id": "eta",
     "title": "Guess the Age",
     "subtitle": "Quanti anni ha questa celebrità?",
-    "rules": "Inserite gli anni compiuti oggi. Alla rivelazione controllate il compleanno e confrontate le vostre stime. Chi è più lontano prende un punto, anche a pari merito."
+    "rules": "Inserite gli anni compiuti oggi. Vince chi si avvicina di più, gli altri bevono un sorso. Se qualcuno indovina l’età esatta, gli altri ne bevono due."
   },
   {
     "id": "copione",

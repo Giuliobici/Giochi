@@ -41,6 +41,12 @@ internal interface LobbyRepository {
         change: LobbyChange,
     )
 
+    /** the bytes of a photo of somebody in this lobby */
+    fun photo(
+        id: UUID,
+        photo: UUID,
+    ): ByteArray?
+
     fun completeRound(
         id: UUID,
         losers: List<UUID>,

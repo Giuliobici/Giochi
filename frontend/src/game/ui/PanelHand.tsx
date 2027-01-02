@@ -23,12 +23,12 @@ export function PanelHand({ room, panel, busy, command }: { room: LobbySnapshot;
         {panel.source ? <a href={panel.source} rel="noreferrer" target="_blank">Fonte della risposta</a> : null}
       </div>
       {panel.secret ? <SecretCard><strong>{panel.secret}</strong></SecretCard> : null}
-      {Object.keys(panel.lines).length > 0 ? (
+      {!panel.finished && Object.keys(panel.lines).length > 0 ? (
         <ul className="answers">
           {Object.entries(panel.lines).map(([id, line]) => <li key={id}><b>{nameOf(players, id)}</b><span>{line}</span></li>)}
         </ul>
       ) : null}
-      {panel.finished ? <Result room={room} penalties={panel.penalties} busy={busy} command={command} /> : (
+      {panel.finished ? <Result room={room} penalties={panel.penalties} winners={panel.winners} lines={panel.lines} busy={busy} command={command} /> : (
         <>
           {dj ? <LocalClip intensity={lobby.intensity} /> : null}
           {panel.input ? (

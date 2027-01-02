@@ -12,14 +12,13 @@ export function ImpostorHand({ room, game, busy, command }: { room: LobbySnapsho
 
   if (game.phase === "result") {
     const outcome = game.outcome ?? "skipped";
-    const losers = outcome === "skipped" ? [] : players.filter((player) => (player.id === game.impostorId) === (outcome === "group"));
     return (
       <>
         <div className="prompt" aria-live="polite">
           <strong>{OUTCOME[outcome]}</strong>
           {outcome !== "skipped" ? <span>L’impostore era <b>{nameOf(players, game.impostorId)}</b>, la parola <b>{game.word}</b>.</span> : null}
         </div>
-        <Result room={room} penalties={losers.map((player) => player.id)} busy={busy} command={command} />
+        <Result room={room} penalties={game.penalties} winners={game.winners} busy={busy} command={command} />
       </>
     );
   }
