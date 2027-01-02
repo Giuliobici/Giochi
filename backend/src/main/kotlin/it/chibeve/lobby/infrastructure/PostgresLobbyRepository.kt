@@ -46,7 +46,13 @@ internal class PostgresLobbyRepository(
                     }
                 }
         return requireNotNull(
-            c.one("SELECT code, host_player_id, status, mode, intensity, version, round_number, rotation FROM lobbies WHERE id=?", id) {
+            c.one(
+                """SELECT code, host_player_id, status, mode, intensity, version, round_number, rotation,custom_cards,
+ (SELECT string_agg(instruction || ' · ' || (ends-round_number+1),chr(10) ORDER BY started)
+ FROM lobby_rules WHERE lobby_id=lobbies.id AND round_number BETWEEN started+1 AND ends)
+ FROM lobbies WHERE id=?""",
+                id,
+            ) {
                 Lobby(
                     id,
                     it.getString(1),
@@ -63,6 +69,8 @@ internal class PostgresLobbyRepository(
                     it.getLong(6),
                     it.getInt(7),
                     members,
+                    it.getString(9).lines().filter(String::isNotBlank),
+                    it.getString(10)?.lines().orEmpty(),
                 )
             },
         )
@@ -131,6 +139,7 @@ internal class PostgresLobbyRepository(
         change: LobbyChange,
     ) {
         when (change) {
+            is LobbyChange.Card -> c.execute("UPDATE lobbies SET custom_cards=custom_cards||chr(10)||? WHERE id=?", change.text, id)
             is LobbyChange.Ready ->
                 c.execute(
                     "UPDATE lobby_players SET is_ready=?, last_seen_at=now() WHERE id=?",

@@ -22,7 +22,8 @@ internal class ImpostorGames(
     override fun deal(lobby: Lobby): Round {
         val mode = lobby.settings.mode
         val key = mode.name.lowercase()
-        val cards = decks.getValue(mode)
+        val extra = if (mode == Mode.CLASSICO)lobby.cards.map { listOf("Vostra", it) } else emptyList()
+        val cards = decks.getValue(mode) + extra
         val used =
             connection
                 .one("SELECT used FROM game_decks WHERE lobby_id=? AND mode=?", lobby.id, key) {
@@ -63,6 +64,15 @@ internal class ImpostorGames(
         lobbyId: UUID,
         round: Round,
     ) {
+        if (round is Party && round.mode == Mode.CLASSICO && round.stage == "done" && round.card.first() == "Regola") {
+            connection.execute(
+                """INSERT INTO lobby_rules(lobby_id,started,ends,instruction)
+SELECT id,round_number,round_number+?,? FROM lobbies WHERE id=?""",
+                round.card[2].toInt(),
+                round.card[1],
+                lobbyId,
+            )
+        }
         connection.execute("UPDATE game_rounds SET state=?::jsonb WHERE lobby_id=?", round.encode().toString(), lobbyId)
     }
 

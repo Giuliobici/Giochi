@@ -26,6 +26,10 @@ internal data class Player(
 )
 
 internal sealed interface LobbyCommand {
+    data class Card(
+        val text: String,
+    ) : LobbyCommand
+
     data class Ready(
         val value: Boolean,
     ) : LobbyCommand
@@ -55,6 +59,10 @@ internal sealed interface LobbyCommand {
 
 // Commands produce explicit changes; persistence applies them under the owning lobby lock.
 internal sealed interface LobbyChange {
+    data class Card(
+        val text: String,
+    ) : LobbyChange
+
     data class Ready(
         val playerId: UUID,
         val value: Boolean,
@@ -95,6 +103,8 @@ internal data class Lobby(
     val version: Long,
     val roundNumber: Int,
     val players: List<Player>,
+    val cards: List<String> = emptyList(),
+    val rules: List<String> = emptyList(),
 ) {
     fun requireOpenForJoin() {
         waiting()
@@ -133,6 +143,16 @@ internal data class Lobby(
     ): LobbyChange {
         requireMember(actor)
         return when (command) {
+            is LobbyCommand.Card -> {
+                hostWaiting(actor, "Solo l’host può aggiungere carte.")
+                val text = command.text.trim()
+                if (cards.size >= 30 || text.length !in 3..120 || text.any { it.isISOControl() } || text in cards ||
+                    Regex("bev|alcol|alcool|sors|shot|birr|vino|vodka|drink|liquor|ubriac", RegexOption.IGNORE_CASE).containsMatchIn(text)
+                ) {
+                    throw RuleViolation(Failure.INVALID, "Scegli una nuova sfida senza alcol di 3–120 caratteri. Massimo 30 carte.")
+                }
+                LobbyChange.Card(text)
+            }
             is LobbyCommand.Ready -> {
                 waiting()
                 LobbyChange.Ready(actor, command.value)

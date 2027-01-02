@@ -45,6 +45,8 @@ export type LobbySnapshot = {
     code: string
     status: 'waiting' | 'playing' | 'finished'
     rotation?: string
+    cardCount?: number
+    rules?: string[]
     available?: string
     mode: string
     intensity: string

@@ -60,7 +60,7 @@ internal interface PartyMode {
 }
 
 internal val modules: Map<Mode, PartyMode> =
-    listOf<PartyMode>(OffScript, Bluff, Liar, Story, Bomb, Birthdays, Estimates).associateBy {
+    listOf<PartyMode>(Classic, OffScript, Bluff, Liar, Story, Bomb, Birthdays, Estimates).associateBy {
         it.id
     }
 internal val dice = SecureRandom()

@@ -1,8 +1,8 @@
 # Chi beve?
 
-Party game in italiano per **3–10 amici**. Si gioca in tempo reale, ciascuno dal proprio telefono, oppure passandosi un solo dispositivo.
+Party game in italiano per **3–10 amici**. Si gioca in tempo reale, ciascuno dal proprio telefono.
 
-**Stato del progetto** · Sono disponibili la guida alle sette modalità, i due temi, gli account, la lobby multiplayer e la prima modalità giocabile, Impostore. Le altre sei modalità e il gioco su un solo dispositivo restano in sviluppo.
+**Stato del progetto** · Nove giochi multiplayer nella stessa lobby. Il gioco su un solo dispositivo resta in sviluppo.
 
 ## Avvio in locale
 
@@ -75,8 +75,8 @@ Le regole di Stylelint ed ESLint vietano i colori diretti nei CSS dei componenti
 
 1. L’host accede al proprio account, crea una lobby e condivide il codice, il link o il QR.
 2. Gli amici entrano anche senza account, scelgono un nome e indicano quando sono pronti.
-3. L’host sceglie la modalità e l’intensità. Con almeno tre giocatori online, tutti pronti, può avviare Impostore. Le altre modalità restano consultabili nella guida.
-4. Su ogni telefono compare soltanto il proprio ruolo. In due giri, ogni giocatore invia un indizio di una parola. Il gruppo vota in segreto; l’impostore scoperto ha un tentativo per indovinare.
+3. L’host seleziona uno o più giochi. I numeri sui pulsanti indicano l’ordine. A fine manche l’host prepara la successiva, tutti si dichiarano nuovamente pronti e il gioco successivo passa in testa. La sequenza si ripete finché il gruppo vuole e si può modificare in attesa. Codice, punti e mazzi restano nella lobby.
+4. In Impostore si gira la carta privata per scoprire il ruolo. Toccala ancora per coprirla. Dopo due giri di indizi il gruppo vota e l’impostore scoperto ha un tentativo per indovinare.
 5. Il gruppo vince se identifica l’impostore con una maggioranza relativa univoca e l’ultimo tentativo è errato. In caso di parità o mancata identificazione, vince l’impostore. Chi perde riceve un punto; vince chi ha meno punti. È possibile saltare una manche senza punti. L’host può avviarne un’altra; ogni 15 manche compare un promemoria per una pausa acqua.
 
 Il link di invito contiene solamente il codice lobby. Il QR è generato sul dispositivo. Ricaricando la pagina o riaprendo il link sullo stesso browser, il cookie HttpOnly permette di recuperare la propria identità. Il codice non costituisce una credenziale per leggere gli snapshot degli altri.
@@ -86,13 +86,13 @@ Il link di invito contiene solamente il codice lobby. Il QR è generato sul disp
 - `GET /api/v1/lobbies/{code}` restituisce lo snapshot personale; `/{code}/events` invia snapshot WebSocket v1 con `{protocolVersion,type,version,data}`. La versione cresce con i cambiamenti di stato; la presenza può cambiare alla stessa versione.
 - I comandi sono POST JSON, verificano origine, CSRF e appartenenza e richiedono `Idempotency-Key` UUID. Una ricevuta conferma l'esecuzione; un replay restituisce lo snapshot corrente senza riapplicare l'azione. Il comando di uscita rimuove l'identità dalla lobby: un altro tentativo non produce alcun effetto. La creazione e il primo ingresso senza cookie non hanno ancora una chiave idempotente.
 - PostgreSQL serializza i comandi e gli accessi alla stessa lobby. Il socket invia una vista ogni 2 secondi, usa ping/pong (15 secondi) e scade la presenza dopo 45 secondi. Il client usa un watchdog, backoff fino a 15 secondi e polling REST durante le interruzioni. Il ruolo host passa a un membro online dopo la scadenza della presenza; l'host può rimuovere giocatori offline dalla lobby in attesa.
-- Le lobby scadono dopo 12 ore di inattività e vengono ripulite ogni minuto. Il motore Impostore salva una macchina a stati per lobby in JSONB, aggiorna i punteggi nella stessa transazione e proietta solo i dati pubblici e quelli personali autorizzati. Un'uscita a partita in corso annulla la manche senza punti.
+- Le lobby scadono dopo 12 ore di inattività e vengono ripulite ogni minuto. Il motore salva una macchina a stati per lobby in JSONB, aggiorna i punteggi nella stessa transazione e proietta solo i dati pubblici e quelli personali autorizzati. Un'uscita a partita in corso annulla la manche senza punti.
 
 Il test `node e2e/lobby.mjs` usa uno stack Compose **temporaneo**, cinque connessioni WebSocket, join, trasferimento, ready, una manche completa, duplicati concorrenti e riconnessione. Con `RESTART_APP=1` riavvia anche il container app nel mezzo della partita; non eseguirlo contro servizi o database reali.
 
-Ognuno può scegliere la propria preferenza. Nel primo gioco tutti ricevono punti e non sono previsti obblighi o istruzioni di consumo di alcol; l’intensità è conservata nella lobby ma non modifica ancora Impostore.
+Le penalità valgono un punto. Solo chi attiva la preferenza per le bevande alcoliche può vedere anche un suggerimento facoltativo sul proprio telefono. L’intensità accorcia la durata casuale di Bomba. Le altre nuove modalità hanno un limite di due minuti per fase. Il server controlla la scadenza a ogni lettura o comando, anche dopo un riavvio. Tutti possono saltare senza punti.
 
-## Le sette modalità
+## Le nove modalità
 
 | Modalità | Come funziona |
 | --- | --- |
@@ -103,6 +103,14 @@ Ognuno può scegliere la propria preferenza. Nel primo gioco tutti ricevono punt
 | **Chi sta mentendo** | Una persona riceve una domanda diversa. Dopo le risposte, il gruppo vota per individuarla. |
 | **Storia vera o balla** | Una persona racconta una storia. Gli altri votano per decidere se è vera o inventata. |
 | **Bluff** | Le risposte inventate dai giocatori si mescolano a quella corretta. Ognuno prova a riconoscerla. |
+| **Fuori copione** | Il giocatore selezionato risponde oppure scopre una penitenza. Passare dopo la pesca vale un punto. |
+| **Guess the Age** | Si indovinano gli anni compiuti da una celebrità. Tutti i più lontani prendono un punto, salvo risposta esatta. |
+
+### Mazzi e fonti
+
+I mazzi si trovano in `backend/src/main/resources/decks`. La migrazione V7 mantiene le manche di Impostore già avviate e salva la rotazione e gli indici delle carte utilizzate. Aggiungi le nuove carte in fondo al file per conservare gli indici. La V8 salva le regole e fino a 30 carte personalizzate per stanza. In Classico l’host può scrivere una sfida con `@` per inserire un nome. Le regole attivate mostrano la durata residua e si applicano al tavolo.
+
+Stima usa misure arrotondate dalle schede NASA con il collegamento in ogni riga. Guess the Age usa 673 nomi da [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) (CC0), date P569 con precisione del giorno e ID della fonte. Al momento dell’estrazione sono stati esclusi i profili con data di morte registrata. Il server calcola l’età alla pesca nel fuso Europe/Rome. Durante una partita non interroga servizi esterni. Eventuali correzioni o decessi successivi richiedono un aggiornamento del mazzo.
 
 ## Architettura · monolite modulare DDD
 
@@ -121,7 +129,7 @@ Ognuno può scegliere la propria preferenza. Nel primo gioco tutti ricevono punt
 
 Ogni funzionalità ha un branch dedicato e una pull request verso `main`. Il workflow `.github/workflows/ci.yml` esegue lint, test, build e avvio di prova di Docker Compose per ogni PR verso `main`. I rilasci su Render richiedono una conferma separata.
 
-Il primo traguardo giocabile sarà una partita a **Impostore su cinque telefoni**, dall’ingresso via QR alla votazione finale. I test copriranno anche la riconnessione, il passaggio del ruolo di host, il riavvio del server e la riservatezza delle informazioni di ogni giocatore.
+Il test multiplayer percorre tutte e nove le modalità con cinque client nella stessa stanza. La CI verifica anche il riavvio durante Impostore.
 
 ## Render
 

@@ -30,6 +30,7 @@ export function Lobby() {
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
   const [error, setError] = useState('')
+  const [custom, setCustom] = useState('')
   const [notice, setNotice] = useState('')
 
   const self = snapshot?.players.find(player => player.self)
@@ -107,6 +108,7 @@ export function Lobby() {
       }
       const response = await fetch(url, options).catch(() => fetch(url, options))
       enter(await parseResponse(response))
+      if (action === 'card') setCustom('')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : messageFor(0))
     } finally {
@@ -182,6 +184,9 @@ export function Lobby() {
         <small role="status">{connection === 'live' ? 'In diretta' : 'Sincronizzazione…'}</small>
       </div>
       {error && <p className={styles.error} role="alert">{error}</p>}
+      {snapshot.lobby.rules?.map(rule => <p key={rule} className={styles.notice}>
+        Regola · {rule.replace(/\{([a-f0-9-]{36})\}/g, (_,id) => snapshot.players.find(p => p.id === id)?.name ?? 'Giocatore uscito')} manche
+      </p>)}
       {snapshot.panel ? <PartyGame snapshot={snapshot} panel={snapshot.panel} key={snapshot.panel.token}
         busy={busy} command={command} /> : snapshot.game ? <ImpostorGame key={snapshot.lobby.roundNumber} game={snapshot.game}
               players={snapshot.players} roundNumber={snapshot.lobby.roundNumber ?? 1} busy={busy} command={command} /> :
@@ -302,6 +307,17 @@ export function Lobby() {
                       {index >= 0 && (index+1) + ' · '}{m.title}
                     </button>
                   })}</div>
+                  {order.includes('classico') && <details>
+                    <summary>Carte vostre · {snapshot.lobby.cardCount ?? 0}/30</summary>
+                    <form className={styles.join} onSubmit={e => {
+                      e.preventDefault()
+                      void command('card', { text: custom })
+                    }}>
+                      <Field label="Sfida senza alcol · @ inserisce un nome" value={custom} required minLength={3}
+                        maxLength={120} onChange={e => setCustom(e.target.value)} placeholder="@ imita un amico" />
+                      <Button type="submit" disabled={busy}>Aggiungi al mazzo</Button>
+                    </form>
+                  </details>}
                   <label>
                     Intensità
                     <select
