@@ -26,3 +26,13 @@ it('announces the next mode without drinking cues in points mode', () => {
   expect(screen.getByText('Guess the Age')).toBeTruthy()
   expect(screen.queryByText(/sorso/i)).toBeNull()
 })
+
+it('resolves finalists to names and submits a secret vote with the new token', () => {
+  const command = vi.fn(async () => {})
+  const id = '00000000-0000-4000-8000-000000000001'
+  const room = { lobby: { ...snapshot.lobby, mode: 'propenso' }, players: [{ ...snapshot.players[0], id }] }
+  const vote = { ...panel, hint: 'Ballottaggio', token: 'runoff', options: { [id]: '{' + id + '}' } }
+  render(<PartyGame snapshot={room} panel={vote} busy={false} command={command}/>)
+  fireEvent.click(screen.getByRole('button', { name: 'Giulio' }))
+  expect(command).toHaveBeenCalledWith('play', { value: id, token: 'runoff' })
+})

@@ -33,6 +33,7 @@ body:has(dialog[open]) { overflow: hidden; }
 [data-mode="bugiardo"] { --mode-color: var(--mode-bugiardo); }
 [data-mode="storia"] { --mode-color: var(--mode-storia); }
 [data-mode="bluff"] { --mode-color: var(--mode-bluff); }
+[data-mode="propenso"] { --mode-color: var(--mode-propenso); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
